@@ -29,16 +29,43 @@ and database migrations.
 
 ## Features
 
-- Create expenses
-- Retrieve all expenses
-- Retrieve expenses by ID
-- Update expenses
-- Delete expenses
-- Optional expense notes
-- Request validation
-- Persistent database storage
-- Database schema migrations
+- Create, retrieve, update, and delete expenses.
+- Persistent PostgreSQL database storage.
+- SQLAlchemy ORM integration.
+- Pydantic request and response validation.
+- Alembic database migrations.
+- Request-scoped database sessions.
+- Database transaction management and rollback.
+- Centralized exception handling.
+- Dedicated test database isolation.
+- Automated unit and integration testing.
 
+## Development Progress
+
+| Feature | Description | Status |
+|---|---|---|
+| 00 | FastAPI Application Setup | Complete |
+| 01 | Expense CRUD API | Complete |
+| 02 | PostgreSQL Integration | Complete |
+| 03 | User Management and Authentication | Planned |
+
+## Testing Results
+
+![Tests](https://img.shields.io/badge/Tests-30%20Passed-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-93%25-brightgreen)
+
+- Automated tests: 30 passed.
+- Failed tests: 0.
+- Overall statement coverage: 93%.
+- Dedicated PostgreSQL test database.
+
+## Implementation Documentation
+
+Each feature follows the development workflow:
+
+Requirement → Logic → Code → Test → Document → Commit
+
+[View Implementation Journal](docs/implementation/README.md)
 ## API Endpoints
 
 | Method | Endpoint | Description |
