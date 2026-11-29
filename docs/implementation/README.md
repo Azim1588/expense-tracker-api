@@ -1,62 +1,98 @@
-# Expense Tracker — implementation learning journal
+# Expense Tracker — Implementation Learning Journal
 
-This folder documents **how each feature was designed and implemented**. Every page follows the same repeatable workflow:
+This directory documents the incremental development of the Expense
+Tracker API as part of the Backend Engineering 101 project.
 
-**Requirement → Logic → Code → Test**
+## 1. Development Framework
 
-The purpose is to learn to translate a business requirement into a verifiable backend implementation rather than memorizing syntax.
+Each feature follows a repeatable engineering workflow:
 
-> **Status:** This is a reference starter kit based on the Backend Engineering 101 practice project, **not a snapshot of your actual repository**. Compare each example with your current code, mark features you have actually tested, and adjust line references and expected behavior before publishing.
+**Requirement → Logic → Code → Test → Document → Commit**
 
-## Feature documentation
+The objective is to translate business requirements into reliable,
+testable, and maintainable backend implementations.
 
-| Feature | Documentation | Suggested verification |
+## 2. Implementation Progress
+
+| Feature | Documentation | Status |
 |---|---|---|
-| Create expense | [01 — POST /expenses/](01-create-expense.md) | POST returns 201 with a database-generated ID |
-| List expenses | [02 — GET /expenses/](02-list-expenses.md) | Returns stored expenses or an empty array |
-| Get by ID | [03 — GET /expenses/{expense_id}](03-get-expense-by-id.md) | 200 for existing record; 404 otherwise |
-| Replace expense | [04 — PUT /expenses/{expense_id}](04-update-expense.md) | 200, same ID, updated fields |
-| Delete expense | [05 — DELETE /expenses/{expense_id}](05-delete-expense.md) | 204, then GET returns 404 |
-| Optional notes | [06 — Notes and Alembic migration](06-add-notes.md) | Verify real DB column and API response |
-| Validation | [07 — Validation and error responses](07-validation-and-errors.md) | Invalid input returns 422 |
-| Health check | [08 — GET /health](08-health-check.md) | 200 for live API process |
-| Category filter (practice challenge) | [09 — Filtering by category](09-category-filter-challenge.md) | With filter, only matching expenses |
+| 00 | [FastAPI Application Setup](00-fastapi-setup.md) | Complete |
+| 01 | [Expense CRUD API](01-create-expense.md) | Complete |
+| 02 | [PostgreSQL Integration](02-postgresql-integration.md) | Complete |
 
-**Reusable resources:** [Template](TEMPLATE.md) · [Test matrix](TEST_MATRIX.md)
+## 3. Current Application Capabilities
 
-## How to document a new feature
+- FastAPI REST API.
+- Expense CRUD operations.
+- Pydantic request and response validation.
+- PostgreSQL persistent storage.
+- SQLAlchemy ORM and database session management.
+- Alembic database migrations.
+- Centralized exception handling.
+- Transaction management and rollback.
+- Dedicated PostgreSQL test database.
+- Automated unit and integration testing.
 
-1. Copy `TEMPLATE.md` to a named file (e.g. `10-expense-summary.md`).
-2. Define success, failure, and edge-case behavior in **Requirement**.
-3. Write **Logic** as numbered, plain-English pseudocode before coding.
-4. Implement it in your application, then update **Code** with the relevant snippet and short explanation of *why* you used those components.
-5. Run the exact requests in **Test**; record actual observed results. Do **not** mark a feature complete just because the sample code looks correct.
-6. Commit implementation and documentation in the same feature branch when possible.
+## 4. Latest Verified Results
 
-## Repository layout
+| Metric | Result |
+|---|---|
+| Automated tests | 30 passed |
+| Failed tests | 0 |
+| Statement coverage | 93% |
+| Migration revision | ecb9c0b04c1e |
+
+## 5. Reference Learning Materials
+
+The following documents are supplementary learning resources
+from the original Backend Engineering 101 starter kit.
+
+They are not independent completed feature implementations.
+
+| Topic | Reference |
+|---|---|
+| List expenses | [GET /expenses/](02-list-expenses.md) |
+| Retrieve expense | [GET by ID](03-get-expense-by-id.md) |
+| Update expense | [PUT endpoint](04-update-expense.md) |
+| Delete expense | [DELETE endpoint](05-delete-expense.md) |
+| Optional notes | [Notes and migrations](06-add-notes.md) |
+| Validation | [Validation and errors](07-validation-and-errors.md) |
+| Health check | [Health endpoint](08-health-check.md) |
+| Filtering | [Category filtering challenge](09-category-filter-challenge.md) |
+
+## 6. Reusable Resources
+
+- [Implementation Template](TEMPLATE.md)
+- [Test Matrix](TEST_MATRIX.md)
+
+## 7. How to Document a New Feature
+
+1. Define functional and nonfunctional requirements.
+2. Identify affected application components.
+3. Design the implementation logic.
+4. Implement the feature.
+5. Write and execute automated tests.
+6. Record actual results and implementation evidence.
+7. Document challenges, decisions, and lessons learned.
+8. Commit and push the implementation and documentation.
+9. Review and merge the pull request.
+
+## 8. Repository Structure
 
 ```text
-expense-tracker/
-├── README.md                   # Project overview, setup, link to these docs
-├── main.py                     # FastAPI route handlers (current learning version)
-├── database.py                 # Engine, session factory, get_db
-├── models.py                   # SQLAlchemy ORM models
-├── schemas.py                  # Pydantic API contracts
-├── alembic.ini
+Expense_Tracker_Backend/
+├── main.py
+├── database.py
+├── models.py
+├── schemas.py
+├── exceptions.py
 ├── alembic/
-│   ├── env.py
-│   └── versions/              # Actual migration history
-└── docs/
-    └── implementation/        # These feature journals
-```
-
-## Link from your root README
-
-Add this line to your existing repository `README.md` without overwriting it:
-
-```markdown
-## Implementation practice
-I document each feature as **Requirement → Logic → Code → Test** in the [implementation journal](docs/implementation/README.md).
-```
-
-**Security:** Never commit `.env`, database passwords, private keys, `.venv/`, or logs with credentials. Example test JSON may be committed if it contains only invented data.
+├── tests/
+├── docs/
+│   ├── implementation/
+│   └── images/
+├── requirements.txt
+├── pytest.ini
+├── alembic.ini
+├── .env.example
+└── README.md
