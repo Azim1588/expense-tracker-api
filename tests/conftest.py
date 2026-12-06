@@ -80,7 +80,7 @@ def clean_database(test_engine):
     with test_engine.begin() as connection:
 
         connection.execute(
-            text("TRUNCATE TABLE expenses RESTART IDENTITY")
+            text("TRUNCATE TABLE expenses, users RESTART IDENTITY")
         )
 
     try:
@@ -93,7 +93,7 @@ def clean_database(test_engine):
         with test_engine.begin() as connection:
 
             connection.execute(
-                text("TRUNCATE TABLE expenses RESTART IDENTITY")
+                text("TRUNCATE TABLE expenses, users RESTART IDENTITY")
             )
 
 
@@ -181,4 +181,15 @@ def sample_expense():
         "amount": "75.50",
         "category": "Food",
         "date": "2026-11-26"
+    }
+
+# =====================================================
+# 8. Sample User Fixture
+# =====================================================
+@pytest.fixture
+def sample_user():
+
+    return {
+        "email": "test@example.com",
+        "password_hash": "placeholder-test-hash"
     }
