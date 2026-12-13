@@ -36,3 +36,32 @@ SELECT id, name, amount, category, notes FROM expenses ORDER BY id DESC LIMIT 10
 ## What a passing test tells you
 
 An HTTP status alone is not proof of persistence. A correct API result plus a database query (and, for writes, a restart check when relevant) gives stronger evidence that your layers work together.
+## Feature 03.2 — Password Security
+
+| Test Category | Tests | Status |
+|---|---:|---|
+| Password hashing | 6 | Passed |
+| Password verification | 8 | Passed |
+| Password rehash detection | 5 | Passed |
+| Malformed and unsupported hashes | 5 | Passed |
+| Unexpected exception handling | 4 | Passed |
+| **Total** | **28** | **Passed** |
+
+### Final Regression Results
+
+| Metric | Result |
+|---|---|
+| Total automated tests | 68 |
+| Passed | 68 |
+| Failed | 0 |
+| Regression execution time | 14.33 seconds |
+| Overall reported statement coverage | 98% |
+| Application statement coverage | 94.29% |
+| Security module statement coverage | 100% |
+
+### Supporting Evidence
+
+- [Security Tests](../../tests/test_security.py)
+- [Unit Test Results](../images/feature-03/03.2/02-security-unit-tests.png)
+- [Regression Results](../images/feature-03/03.2/08-regression-tests.png)
+- [Coverage Report](../images/feature-03/03.2/09-coverage-report.png)
