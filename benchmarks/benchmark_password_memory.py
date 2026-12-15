@@ -1,5 +1,6 @@
 """Memory consumption benchmarks for password security operations."""
 
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 import statistics
@@ -314,6 +315,349 @@ def run_sequential_workload(
         final_rss_bytes=final_rss,
         operations=tuple(measurements),
         samples=monitor.samples,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ConcurrentBatchMeasurement:
+    """Represent measurements for one concurrent workload batch."""
+
+    batch_number: int
+    completed_operations: int
+
+    started_at_ns: int
+    finished_at_ns: int
+
+    baseline_rss_bytes: int
+    final_rss_bytes: int
+
+    samples: tuple[MemorySample, ...]
+
+    @property
+    def duration_ms(self) -> float:
+        """Return batch execution duration in milliseconds."""
+
+        return (
+            self.finished_at_ns
+            - self.started_at_ns
+        ) / NANOSECONDS_PER_MILLISECOND
+
+    @property
+    def peak_rss_bytes(self) -> int:
+        """Return the highest recorded batch RSS."""
+
+        peak = max(
+            self.baseline_rss_bytes,
+            self.final_rss_bytes,
+        )
+
+        for sample in self.samples:
+            peak = max(
+                peak,
+                sample.rss_bytes,
+            )
+
+        return peak
+
+    @property
+    def incremental_rss_bytes(self) -> int:
+        """Return the increase from baseline to peak RSS."""
+
+        return (
+            self.peak_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+    @property
+    def residual_rss_bytes(self) -> int:
+        """Return the net RSS change after the batch."""
+
+        return (
+            self.final_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+    @property
+    def throughput_per_second(self) -> float:
+        """Return completed operations per second."""
+
+        duration_seconds = self.duration_ms / 1000
+
+        if duration_seconds <= 0:
+            return 0.0
+
+        return (
+            self.completed_operations
+            / duration_seconds
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ConcurrentBenchmarkResult:
+    """Represent the results of a concurrent workload."""
+
+    workload_name: str
+    workers: int
+
+    baseline_rss_bytes: int
+    final_rss_bytes: int
+
+    batches: tuple[ConcurrentBatchMeasurement, ...]
+
+    @property
+    def batch_count(self) -> int:
+        """Return the number of completed batches."""
+
+        return len(self.batches)
+
+    @property
+    def total_operations(self) -> int:
+        """Return the number of completed operations."""
+
+        return sum(
+            batch.completed_operations
+            for batch in self.batches
+        )
+
+    @property
+    def peak_rss_bytes(self) -> int:
+        """Return the highest recorded workload RSS."""
+
+        peak = max(
+            self.baseline_rss_bytes,
+            self.final_rss_bytes,
+        )
+
+        for batch in self.batches:
+            peak = max(
+                peak,
+                batch.peak_rss_bytes,
+            )
+
+        return peak
+
+    @property
+    def incremental_rss_bytes(self) -> int:
+        """Return the increase from initial to peak RSS."""
+
+        return (
+            self.peak_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+    @property
+    def residual_rss_bytes(self) -> int:
+        """Return the net RSS change after the workload."""
+
+        return (
+            self.final_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+    @property
+    def total_batch_duration_ms(self) -> float:
+        """Return combined batch execution duration."""
+
+        return sum(
+            batch.duration_ms
+            for batch in self.batches
+        )
+
+
+def _validate_concurrent_number(
+    value: object,
+    name: str,
+    *,
+    allow_zero: bool = False,
+) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{name} must be a number.")
+
+    try:
+        is_finite = math.isfinite(value)
+    except OverflowError:
+        is_finite = False
+
+    if not is_finite or (
+        value < 0 if allow_zero else value <= 0
+    ):
+        qualifier = "nonnegative" if allow_zero else "positive"
+        raise ValueError(
+            f"{name} must be finite and {qualifier}."
+        )
+
+
+def run_concurrent_workload(
+    workload_name: str,
+    operation: Callable[[], object],
+    workers: int,
+    interval_seconds: float = 0.001,
+    *,
+    barrier_timeout_seconds: float = 10.0,
+    estimated_memory_per_worker_mib: float = 65.0,
+    minimum_available_memory_mib: float = 512.0,
+) -> ConcurrentBenchmarkResult:
+    """Execute one synchronized batch and measure process RSS.
+
+    The available-memory check is an advisory estimate and cannot guarantee
+    protection from out-of-memory conditions or container-specific limits.
+    The barrier timeout bounds synchronization waiting, not workload duration.
+    """
+
+    if type(workers) is not int:
+        raise TypeError("Worker count must be an integer.")
+
+    if workers <= 0:
+        raise ValueError("Worker count must be greater than zero.")
+
+    if not callable(operation):
+        raise TypeError("Operation must be callable.")
+
+    _validate_concurrent_number(
+        interval_seconds,
+        "Sampling interval",
+    )
+    _validate_concurrent_number(
+        barrier_timeout_seconds,
+        "Barrier timeout",
+    )
+    _validate_concurrent_number(
+        estimated_memory_per_worker_mib,
+        "Estimated memory per worker",
+    )
+    _validate_concurrent_number(
+        minimum_available_memory_mib,
+        "Minimum available memory reserve",
+        allow_zero=True,
+    )
+
+    available_memory_mib = (
+        psutil.virtual_memory().available
+        / BYTES_PER_MIB
+    )
+    estimated_workload_mib = (
+        workers * estimated_memory_per_worker_mib
+    )
+    required_available_mib = (
+        estimated_workload_mib
+        + minimum_available_memory_mib
+    )
+
+    if available_memory_mib < required_available_mib:
+        raise ValueError(
+            "Insufficient available system memory: "
+            f"workers={workers}, "
+            f"available={available_memory_mib:.2f} MiB, "
+            f"estimated workload={estimated_workload_mib:.2f} MiB, "
+            f"required reserve={minimum_available_memory_mib:.2f} MiB, "
+            f"total required={required_available_mib:.2f} MiB."
+        )
+
+    process = psutil.Process(os.getpid())
+    baseline_rss = process.memory_info().rss
+
+    monitor = MemoryMonitor(
+        interval_seconds=interval_seconds,
+    )
+    barrier = threading.Barrier(
+        workers,
+        timeout=barrier_timeout_seconds,
+    )
+
+    def synchronized_operation() -> object:
+        try:
+            barrier.wait()
+        except threading.BrokenBarrierError as exc:
+            raise RuntimeError(
+                "Concurrent workload synchronization failed: "
+                "barrier was broken or timed out."
+            ) from exc
+
+        return operation()
+
+    execution_error: BaseException | None = None
+
+    try:
+        monitor.start()
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            started_at_ns = time.perf_counter_ns()
+            futures = []
+
+            try:
+                for _ in range(workers):
+                    futures.append(
+                        executor.submit(synchronized_operation)
+                    )
+            except BaseException as submission_error:
+                barrier.abort()
+
+                for future in futures:
+                    try:
+                        future.result()
+                    except BaseException as worker_error:
+                        submission_error.add_note(
+                            "A submitted worker also failed while the "
+                            f"barrier was aborted: {worker_error!r}"
+                        )
+
+                raise
+
+            try:
+                worker_errors: list[Exception] = []
+
+                for future in futures:
+                    try:
+                        future.result()
+                    except Exception as exc:
+                        worker_errors.append(exc)
+
+                if worker_errors:
+                    first_error = worker_errors[0]
+                    for worker_error in worker_errors[1:]:
+                        first_error.add_note(
+                            "Another concurrent worker also failed: "
+                            f"{worker_error!r}"
+                        )
+                    raise first_error
+            except BaseException:
+                barrier.abort()
+                raise
+
+            finished_at_ns = time.perf_counter_ns()
+
+    except BaseException as exc:
+        execution_error = exc
+        raise
+    finally:
+        try:
+            monitor.stop()
+        except BaseException as cleanup_error:
+            if execution_error is None:
+                raise
+
+            execution_error.add_note(
+                "Memory monitor cleanup also failed: "
+                f"{cleanup_error!r}"
+            )
+
+    final_rss = process.memory_info().rss
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=workers,
+        started_at_ns=started_at_ns,
+        finished_at_ns=finished_at_ns,
+        baseline_rss_bytes=baseline_rss,
+        final_rss_bytes=final_rss,
+        samples=monitor.samples,
+    )
+
+    return ConcurrentBenchmarkResult(
+        workload_name=workload_name,
+        workers=workers,
+        baseline_rss_bytes=baseline_rss,
+        final_rss_bytes=final_rss,
+        batches=(batch,),
     )
 
 

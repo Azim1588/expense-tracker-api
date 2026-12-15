@@ -1,7 +1,9 @@
 """Tests for the password memory benchmarking components."""
 import benchmarks.benchmark_password_memory as memory_benchmark
+import threading
 import time
 from dataclasses import FrozenInstanceError
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +12,10 @@ from benchmarks.benchmark_password_memory import (
     MemoryMonitor,
     OperationMeasurement,
     SequentialBenchmarkResult,
+    ConcurrentBatchMeasurement,
+    ConcurrentBenchmarkResult,
     run_sequential_workload,
+    run_concurrent_workload,
     calculate_measurement_statistics,
     analyze_sequential_result,
     password_hashing_workload,
@@ -443,6 +448,347 @@ def test_sequential_result_empty_measurements():
     assert result.peak_rss_bytes == 26 * mib
     assert result.incremental_rss_bytes == 1 * mib
     assert result.residual_rss_bytes == 1 * mib
+
+
+# ============================================================
+# ConcurrentBatchMeasurement tests
+# ============================================================
+
+
+@pytest.fixture
+def concurrent_batch_measurement():
+    mib = 1024**2
+
+    return ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=4,
+        started_at_ns=1_000_000_000,
+        finished_at_ns=1_100_000_000,
+        baseline_rss_bytes=26 * mib,
+        final_rss_bytes=27 * mib,
+        samples=(
+            MemorySample(
+                timestamp_ns=1_050_000_000,
+                rss_bytes=282 * mib,
+            ),
+        ),
+    )
+
+
+def test_concurrent_batch_measurement_duration(
+    concurrent_batch_measurement,
+):
+    assert concurrent_batch_measurement.duration_ms == pytest.approx(
+        100.0
+    )
+
+
+def test_concurrent_batch_measurement_peak_from_samples(
+    concurrent_batch_measurement,
+):
+    assert (
+        concurrent_batch_measurement.peak_rss_bytes
+        == 282 * 1024**2
+    )
+
+
+def test_concurrent_batch_measurement_peak_from_baseline():
+    mib = 1024**2
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=1,
+        started_at_ns=0,
+        finished_at_ns=1_000_000,
+        baseline_rss_bytes=282 * mib,
+        final_rss_bytes=27 * mib,
+        samples=(
+            MemorySample(
+                timestamp_ns=500_000,
+                rss_bytes=100 * mib,
+            ),
+        ),
+    )
+
+    assert batch.peak_rss_bytes == 282 * mib
+
+
+def test_concurrent_batch_measurement_peak_from_final():
+    mib = 1024**2
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=1,
+        started_at_ns=0,
+        finished_at_ns=1_000_000,
+        baseline_rss_bytes=26 * mib,
+        final_rss_bytes=282 * mib,
+        samples=(
+            MemorySample(
+                timestamp_ns=500_000,
+                rss_bytes=100 * mib,
+            ),
+        ),
+    )
+
+    assert batch.peak_rss_bytes == 282 * mib
+
+
+def test_concurrent_batch_measurement_incremental_rss(
+    concurrent_batch_measurement,
+):
+    assert (
+        concurrent_batch_measurement.incremental_rss_bytes
+        == 256 * 1024**2
+    )
+
+
+@pytest.mark.parametrize(
+    "final_mib, expected_residual_mib",
+    [
+        (27, 1),
+        (25, -1),
+        (26, 0),
+    ],
+    ids=[
+        "positive-residual",
+        "negative-residual",
+        "zero-residual",
+    ],
+)
+def test_concurrent_batch_measurement_residual_rss(
+    concurrent_batch_measurement,
+    final_mib,
+    expected_residual_mib,
+):
+    batch = ConcurrentBatchMeasurement(
+        batch_number=concurrent_batch_measurement.batch_number,
+        completed_operations=(
+            concurrent_batch_measurement.completed_operations
+        ),
+        started_at_ns=concurrent_batch_measurement.started_at_ns,
+        finished_at_ns=concurrent_batch_measurement.finished_at_ns,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=final_mib * 1024**2,
+        samples=concurrent_batch_measurement.samples,
+    )
+
+    assert batch.residual_rss_bytes == (
+        expected_residual_mib * 1024**2
+    )
+
+
+def test_concurrent_batch_measurement_throughput(
+    concurrent_batch_measurement,
+):
+    assert (
+        concurrent_batch_measurement.throughput_per_second
+        == pytest.approx(40.0)
+    )
+
+
+def test_concurrent_batch_measurement_zero_duration_throughput():
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=4,
+        started_at_ns=1_000_000_000,
+        finished_at_ns=1_000_000_000,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=26 * 1024**2,
+        samples=(),
+    )
+
+    assert batch.throughput_per_second == 0.0
+
+
+def test_concurrent_batch_measurement_empty_samples():
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=0,
+        started_at_ns=0,
+        finished_at_ns=0,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=27 * 1024**2,
+        samples=(),
+    )
+
+    assert batch.peak_rss_bytes == 27 * 1024**2
+
+
+def test_concurrent_batch_measurement_is_immutable(
+    concurrent_batch_measurement,
+):
+    with pytest.raises(FrozenInstanceError):
+        concurrent_batch_measurement.batch_number = 2
+
+
+def test_concurrent_batch_measurement_uses_slots(
+    concurrent_batch_measurement,
+):
+    assert not hasattr(concurrent_batch_measurement, "__dict__")
+
+
+# ============================================================
+# ConcurrentBenchmarkResult tests
+# ============================================================
+
+
+@pytest.fixture
+def concurrent_benchmark_result(concurrent_batch_measurement):
+    mib = 1024**2
+    second_batch = ConcurrentBatchMeasurement(
+        batch_number=2,
+        completed_operations=2,
+        started_at_ns=1_100_000_000,
+        finished_at_ns=1_250_000_000,
+        baseline_rss_bytes=27 * mib,
+        final_rss_bytes=28 * mib,
+        samples=(
+            MemorySample(
+                timestamp_ns=1_200_000_000,
+                rss_bytes=300 * mib,
+            ),
+        ),
+    )
+
+    return ConcurrentBenchmarkResult(
+        workload_name="Concurrent hashing",
+        workers=4,
+        baseline_rss_bytes=26 * mib,
+        final_rss_bytes=27 * mib,
+        batches=(
+            concurrent_batch_measurement,
+            second_batch,
+        ),
+    )
+
+
+def test_concurrent_benchmark_result_batch_count(
+    concurrent_benchmark_result,
+):
+    assert concurrent_benchmark_result.batch_count == 2
+
+
+def test_concurrent_benchmark_result_total_operations(
+    concurrent_benchmark_result,
+):
+    assert concurrent_benchmark_result.total_operations == 6
+
+
+def test_concurrent_benchmark_result_peak_across_batches(
+    concurrent_benchmark_result,
+):
+    assert concurrent_benchmark_result.peak_rss_bytes == 300 * 1024**2
+
+
+def test_concurrent_benchmark_result_peak_from_baseline():
+    result = ConcurrentBenchmarkResult(
+        workload_name="Baseline peak",
+        workers=1,
+        baseline_rss_bytes=320 * 1024**2,
+        final_rss_bytes=27 * 1024**2,
+        batches=(),
+    )
+
+    assert result.peak_rss_bytes == 320 * 1024**2
+
+
+def test_concurrent_benchmark_result_peak_from_final():
+    result = ConcurrentBenchmarkResult(
+        workload_name="Final peak",
+        workers=1,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=320 * 1024**2,
+        batches=(),
+    )
+
+    assert result.peak_rss_bytes == 320 * 1024**2
+
+
+def test_concurrent_benchmark_result_incremental_rss(
+    concurrent_benchmark_result,
+):
+    assert (
+        concurrent_benchmark_result.incremental_rss_bytes
+        == 274 * 1024**2
+    )
+
+
+@pytest.mark.parametrize(
+    "final_mib, expected_residual_mib",
+    [
+        (27, 1),
+        (25, -1),
+    ],
+    ids=[
+        "positive-residual",
+        "negative-residual",
+    ],
+)
+def test_concurrent_benchmark_result_residual_rss(
+    concurrent_benchmark_result,
+    final_mib,
+    expected_residual_mib,
+):
+    result = ConcurrentBenchmarkResult(
+        workload_name=concurrent_benchmark_result.workload_name,
+        workers=concurrent_benchmark_result.workers,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=final_mib * 1024**2,
+        batches=concurrent_benchmark_result.batches,
+    )
+
+    assert result.residual_rss_bytes == (
+        expected_residual_mib * 1024**2
+    )
+
+
+def test_concurrent_benchmark_result_combined_batch_duration(
+    concurrent_benchmark_result,
+):
+    assert (
+        concurrent_benchmark_result.total_batch_duration_ms
+        == pytest.approx(250.0)
+    )
+
+
+def test_concurrent_benchmark_result_empty_batches():
+    result = ConcurrentBenchmarkResult(
+        workload_name="Empty workload",
+        workers=4,
+        baseline_rss_bytes=26 * 1024**2,
+        final_rss_bytes=27 * 1024**2,
+        batches=(),
+    )
+
+    assert result.batch_count == 0
+    assert result.total_operations == 0
+    assert result.peak_rss_bytes == 27 * 1024**2
+    assert result.total_batch_duration_ms == 0
+
+
+def test_concurrent_benchmark_result_preserves_workload_name(
+    concurrent_benchmark_result,
+):
+    assert concurrent_benchmark_result.workload_name == "Concurrent hashing"
+
+
+def test_concurrent_benchmark_result_preserves_worker_count(
+    concurrent_benchmark_result,
+):
+    assert concurrent_benchmark_result.workers == 4
+
+
+def test_concurrent_benchmark_result_is_immutable(
+    concurrent_benchmark_result,
+):
+    with pytest.raises(FrozenInstanceError):
+        concurrent_benchmark_result.workers = 8
+
+
+def test_concurrent_benchmark_result_uses_slots(
+    concurrent_benchmark_result,
+):
+    assert not hasattr(concurrent_benchmark_result, "__dict__")
+
 
 # ============================================================
 # Sequential workload runner tests
@@ -1104,3 +1450,669 @@ def test_monitor_startup_timeout(monkeypatch):
         monitor.start()
 
     assert monitor.is_running is False
+
+
+# ============================================================
+# Concurrent workload configuration tests
+# ============================================================
+
+
+def configure_sufficient_concurrent_memory(monkeypatch):
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            available=4096 * 1024**2,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "workers",
+    [0, -1],
+)
+def test_concurrent_workload_rejects_nonpositive_workers(
+    workers,
+):
+    with pytest.raises(ValueError, match="greater than zero"):
+        run_concurrent_workload(
+            workload_name="Invalid workers",
+            operation=lambda: None,
+            workers=workers,
+        )
+
+
+@pytest.mark.parametrize(
+    "workers",
+    [1.5, "2", None, True],
+)
+def test_concurrent_workload_rejects_noninteger_workers(
+    workers,
+):
+    with pytest.raises(TypeError, match="must be an integer"):
+        run_concurrent_workload(
+            workload_name="Invalid workers",
+            operation=lambda: None,
+            workers=workers,
+        )
+
+
+def test_concurrent_workload_rejects_noncallable_operation():
+    with pytest.raises(TypeError, match="must be callable"):
+        run_concurrent_workload(
+            workload_name="Invalid operation",
+            operation=None,
+            workers=1,
+        )
+
+
+@pytest.mark.parametrize(
+    "option, value, expected_exception",
+    [
+        ("interval_seconds", 0, ValueError),
+        ("interval_seconds", -0.1, ValueError),
+        ("interval_seconds", float("nan"), ValueError),
+        ("interval_seconds", float("inf"), ValueError),
+        ("interval_seconds", None, TypeError),
+        ("barrier_timeout_seconds", 0, ValueError),
+        ("barrier_timeout_seconds", -1, ValueError),
+        ("barrier_timeout_seconds", float("nan"), ValueError),
+        ("barrier_timeout_seconds", float("inf"), ValueError),
+        ("estimated_memory_per_worker_mib", 0, ValueError),
+        ("estimated_memory_per_worker_mib", -1, ValueError),
+        ("estimated_memory_per_worker_mib", float("nan"), ValueError),
+        ("estimated_memory_per_worker_mib", float("inf"), ValueError),
+        ("minimum_available_memory_mib", -1, ValueError),
+        ("minimum_available_memory_mib", float("nan"), ValueError),
+        ("minimum_available_memory_mib", float("inf"), ValueError),
+    ],
+)
+def test_concurrent_workload_rejects_invalid_numeric_configuration(
+    monkeypatch,
+    option,
+    value,
+    expected_exception,
+):
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: pytest.fail(
+            "System memory must not be checked for invalid configuration"
+        ),
+    )
+
+    with pytest.raises(expected_exception):
+        run_concurrent_workload(
+            workload_name="Invalid numeric configuration",
+            operation=lambda: None,
+            workers=1,
+            **{option: value},
+        )
+
+
+# ============================================================
+# Concurrent workload memory safety tests
+# ============================================================
+
+
+def test_concurrent_workload_runs_with_sufficient_memory(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            available=800 * 1024**2,
+        ),
+    )
+    calls = []
+
+    result = run_concurrent_workload(
+        workload_name="Sufficient memory",
+        operation=lambda: calls.append("called"),
+        workers=2,
+    )
+
+    assert len(calls) == 2
+    assert result.total_operations == 2
+
+
+def test_concurrent_workload_runs_at_exact_memory_requirement(
+    monkeypatch,
+):
+    required_memory_mib = (
+        2 * 65.0
+        + 512.0
+    )
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            available=int(required_memory_mib * 1024**2),
+        ),
+    )
+
+    result = run_concurrent_workload(
+        workload_name="Exact memory requirement",
+        operation=lambda: None,
+        workers=2,
+    )
+
+    assert result.total_operations == 2
+
+
+def test_concurrent_workload_allows_zero_memory_reserve(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            available=130 * 1024**2,
+        ),
+    )
+
+    result = run_concurrent_workload(
+        workload_name="Zero memory reserve",
+        operation=lambda: None,
+        workers=2,
+        estimated_memory_per_worker_mib=65,
+        minimum_available_memory_mib=0,
+    )
+
+    assert result.total_operations == 2
+
+
+def test_concurrent_workload_rejects_insufficient_memory_before_starting(
+    monkeypatch,
+):
+    available_memory_mib = 641
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(
+            available=available_memory_mib * 1024**2,
+        ),
+    )
+    operations = []
+    monitors = []
+    executors = []
+
+    def forbidden_monitor(*args, **kwargs):
+        monitors.append((args, kwargs))
+        raise AssertionError("Memory monitor must not start")
+
+    def forbidden_executor(*args, **kwargs):
+        executors.append((args, kwargs))
+        raise AssertionError("Executor must not start")
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "MemoryMonitor",
+        forbidden_monitor,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        forbidden_executor,
+    )
+
+    with pytest.raises(ValueError) as error:
+        run_concurrent_workload(
+            workload_name="Insufficient memory",
+            operation=lambda: operations.append("called"),
+            workers=2,
+        )
+
+    assert operations == []
+    assert monitors == []
+    assert executors == []
+    assert "workers=2" in str(error.value)
+    assert "available=641.00 MiB" in str(error.value)
+    assert "estimated workload=130.00 MiB" in str(error.value)
+    assert "required reserve=512.00 MiB" in str(error.value)
+    assert "total required=642.00 MiB" in str(error.value)
+
+
+# ============================================================
+# Concurrent workload execution tests
+# ============================================================
+
+
+def test_concurrent_workload_executes_single_worker(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    calls = []
+
+    result = run_concurrent_workload(
+        workload_name="Single worker",
+        operation=lambda: calls.append("called"),
+        workers=1,
+    )
+
+    assert calls == ["called"]
+    assert isinstance(result, ConcurrentBenchmarkResult)
+    assert result.batch_count == 1
+    assert isinstance(result.batches[0], ConcurrentBatchMeasurement)
+    assert result.batches[0].completed_operations == 1
+
+
+def test_concurrent_workload_executes_one_operation_per_worker(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    calls = []
+    calls_lock = threading.Lock()
+
+    def operation():
+        with calls_lock:
+            calls.append(threading.get_ident())
+
+    result = run_concurrent_workload(
+        workload_name="Multiple workers",
+        operation=operation,
+        workers=4,
+    )
+
+    assert len(calls) == 4
+    assert result.total_operations == 4
+    assert result.workers == 4
+
+
+def test_concurrent_workload_synchronizes_workers(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    operation_barrier = threading.Barrier(
+        4,
+        timeout=2,
+    )
+
+    def operation():
+        operation_barrier.wait()
+
+    result = run_concurrent_workload(
+        workload_name="Synchronized workers",
+        operation=operation,
+        workers=4,
+        barrier_timeout_seconds=3,
+    )
+
+    assert result.total_operations == 4
+
+
+def test_concurrent_workload_preserves_metadata_and_timestamps(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    result = run_concurrent_workload(
+        workload_name="Metadata workload",
+        operation=lambda: None,
+        workers=2,
+    )
+    batch = result.batches[0]
+
+    assert result.workload_name == "Metadata workload"
+    assert result.workers == 2
+    assert result.batch_count == 1
+    assert batch.batch_number == 1
+    assert batch.completed_operations == 2
+    assert batch.started_at_ns <= batch.finished_at_ns
+    assert batch.baseline_rss_bytes == result.baseline_rss_bytes
+    assert batch.final_rss_bytes == result.final_rss_bytes
+
+
+def test_concurrent_workload_collects_memory_samples(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    result = run_concurrent_workload(
+        workload_name="Sample collection",
+        operation=lambda: None,
+        workers=1,
+    )
+
+    assert result.batches[0].samples
+    assert all(
+        isinstance(sample, MemorySample)
+        for sample in result.batches[0].samples
+    )
+
+
+def test_concurrent_workload_invocations_are_independent(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    first = run_concurrent_workload(
+        workload_name="First invocation",
+        operation=lambda: None,
+        workers=1,
+    )
+    second = run_concurrent_workload(
+        workload_name="Second invocation",
+        operation=lambda: None,
+        workers=1,
+    )
+
+    assert first is not second
+    assert first.batches[0] is not second.batches[0]
+    assert first.workload_name == "First invocation"
+    assert second.workload_name == "Second invocation"
+
+
+# ============================================================
+# Concurrent workload failure and cleanup tests
+# ============================================================
+
+
+def test_concurrent_workload_propagates_worker_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    result = None
+
+    def failing_operation():
+        raise RuntimeError("Simulated concurrent worker failure")
+
+    with pytest.raises(
+        RuntimeError,
+        match="Simulated concurrent worker failure",
+    ):
+        result = run_concurrent_workload(
+            workload_name="Failing workload",
+            operation=failing_operation,
+            workers=2,
+        )
+
+    assert result is None
+
+
+def test_concurrent_workload_surfaces_additional_worker_failures(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+
+    def failing_operation():
+        raise RuntimeError("Concurrent operation failed")
+
+    with pytest.raises(
+        RuntimeError,
+        match="Concurrent operation failed",
+    ) as error:
+        run_concurrent_workload(
+            workload_name="Multiple worker failures",
+            operation=failing_operation,
+            workers=2,
+        )
+
+    assert any(
+        "Another concurrent worker also failed" in note
+        for note in error.value.__notes__
+    )
+
+
+def test_concurrent_workload_stops_monitor_after_worker_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    stopped_monitors = []
+    original_stop = MemoryMonitor.stop
+
+    def tracked_stop(self):
+        original_stop(self)
+        stopped_monitors.append(self)
+
+    monkeypatch.setattr(
+        MemoryMonitor,
+        "stop",
+        tracked_stop,
+    )
+
+    def failing_operation():
+        raise RuntimeError("Worker failure during cleanup test")
+
+    with pytest.raises(
+        RuntimeError,
+        match="Worker failure during cleanup test",
+    ):
+        run_concurrent_workload(
+            workload_name="Cleanup after worker failure",
+            operation=failing_operation,
+            workers=1,
+        )
+
+    assert len(stopped_monitors) == 1
+    assert stopped_monitors[0].is_running is False
+
+
+def test_concurrent_workload_preserves_worker_failure_when_monitor_cleanup_fails(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    original_stop = MemoryMonitor.stop
+
+    def failing_stop(self):
+        original_stop(self)
+        raise OSError("Simulated monitor cleanup failure")
+
+    monkeypatch.setattr(
+        MemoryMonitor,
+        "stop",
+        failing_stop,
+    )
+
+    def failing_operation():
+        raise RuntimeError("Primary worker failure")
+
+    with pytest.raises(
+        RuntimeError,
+        match="Primary worker failure",
+    ) as error:
+        run_concurrent_workload(
+            workload_name="Multiple failures",
+            operation=failing_operation,
+            workers=1,
+        )
+
+    assert any(
+        "Simulated monitor cleanup failure" in note
+        for note in error.value.__notes__
+    )
+
+
+def test_concurrent_workload_propagates_barrier_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    barriers = []
+
+    class BrokenBarrier:
+        def __init__(self, parties, timeout=None):
+            self.parties = parties
+            self.timeout = timeout
+            self.aborted = False
+            barriers.append(self)
+
+        def wait(self):
+            raise threading.BrokenBarrierError("Simulated barrier timeout")
+
+        def abort(self):
+            self.aborted = True
+
+    monkeypatch.setattr(
+        memory_benchmark.threading,
+        "Barrier",
+        BrokenBarrier,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="barrier was broken or timed out",
+    ) as error:
+        run_concurrent_workload(
+            workload_name="Broken barrier",
+            operation=lambda: None,
+            workers=1,
+            barrier_timeout_seconds=0.25,
+        )
+
+    assert isinstance(error.value.__cause__, threading.BrokenBarrierError)
+    assert barriers[0].parties == 1
+    assert barriers[0].timeout == pytest.approx(0.25)
+    assert barriers[0].aborted is True
+
+
+def test_concurrent_workload_aborts_barrier_after_partial_submission_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    real_executor = memory_benchmark.ThreadPoolExecutor
+    real_barrier = threading.Barrier
+    executors = []
+    barriers = []
+    calls = []
+
+    class TrackingBarrier:
+        def __init__(self, parties, timeout=None):
+            self.barrier = real_barrier(
+                parties,
+                timeout=timeout,
+            )
+            self.aborted = False
+            barriers.append(self)
+
+        def wait(self):
+            return self.barrier.wait()
+
+        def abort(self):
+            self.aborted = True
+            self.barrier.abort()
+
+    class PartialSubmissionExecutor:
+        def __init__(self, max_workers):
+            self.executor = real_executor(max_workers=max_workers)
+            self.submit_count = 0
+            self.shutdown_called = False
+            self.barrier_aborted_before_shutdown = False
+            executors.append(self)
+
+        def __enter__(self):
+            self.executor.__enter__()
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            self.barrier_aborted_before_shutdown = barriers[0].aborted
+            result = self.executor.__exit__(
+                exc_type,
+                exc_value,
+                traceback,
+            )
+            self.shutdown_called = True
+            return result
+
+        def submit(self, operation):
+            self.submit_count += 1
+
+            if self.submit_count == 2:
+                raise RuntimeError("Simulated submission failure")
+
+            return self.executor.submit(operation)
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        PartialSubmissionExecutor,
+    )
+    monkeypatch.setattr(
+        memory_benchmark.threading,
+        "Barrier",
+        TrackingBarrier,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Simulated submission failure",
+    ) as error:
+        run_concurrent_workload(
+            workload_name="Partial submission",
+            operation=lambda: calls.append("called"),
+            workers=3,
+            barrier_timeout_seconds=1,
+        )
+
+    assert calls == []
+    assert executors[0].submit_count == 2
+    assert executors[0].barrier_aborted_before_shutdown is True
+    assert executors[0].shutdown_called is True
+    assert any(
+        "barrier was broken or timed out" in note
+        for note in error.value.__notes__
+    )
+
+
+def test_concurrent_workload_stops_monitor_after_startup_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    monitors = []
+
+    class StartupFailureMonitor:
+        def __init__(self, interval_seconds):
+            self.interval_seconds = interval_seconds
+            self.stop_called = False
+            monitors.append(self)
+
+        def start(self):
+            raise OSError("Simulated monitor startup failure")
+
+        def stop(self):
+            self.stop_called = True
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "MemoryMonitor",
+        StartupFailureMonitor,
+    )
+
+    with pytest.raises(
+        OSError,
+        match="Simulated monitor startup failure",
+    ):
+        run_concurrent_workload(
+            workload_name="Monitor startup failure",
+            operation=lambda: None,
+            workers=1,
+        )
+
+    assert monitors[0].stop_called is True
+
+
+def test_concurrent_workload_propagates_memory_sampling_failure(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    operations = []
+
+    def failing_capture(self):
+        assert isinstance(self, MemoryMonitor)
+        raise OSError("Simulated concurrent sampling failure")
+
+    monkeypatch.setattr(
+        MemoryMonitor,
+        "_capture_sample",
+        failing_capture,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Memory monitoring failed",
+    ) as error:
+        run_concurrent_workload(
+            workload_name="Memory sampling failure",
+            operation=lambda: operations.append("called"),
+            workers=1,
+        )
+
+    assert isinstance(error.value.__cause__, OSError)
+    assert operations == []
