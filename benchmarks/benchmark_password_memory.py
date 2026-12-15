@@ -641,7 +641,10 @@ def run_concurrent_workload(
                         executor.submit(synchronized_operation)
                     )
             except BaseException as submission_error:
-                barrier.abort()
+                _abort_concurrent_barrier(
+                    barrier,
+                    submission_error,
+                )
 
                 for future in futures:
                     try:
@@ -671,8 +674,11 @@ def run_concurrent_workload(
                             f"{worker_error!r}"
                         )
                     raise first_error
-            except BaseException:
-                barrier.abort()
+            except BaseException as batch_error:
+                _abort_concurrent_barrier(
+                    barrier,
+                    batch_error,
+                )
                 raise
 
             finished_at_ns = time.perf_counter_ns()
@@ -1645,6 +1651,16 @@ def estimate_required_memory(
 # ================================================================
 
 
+def _format_report_number(
+    value: float,
+    precision: int,
+) -> str:
+    formatted = f"{value:.{precision}f}"
+    if formatted.startswith("-") and float(formatted) == 0:
+        return formatted[1:]
+    return formatted
+
+
 def format_sequential_report(
     result: SequentialBenchmarkResult,
     analysis: SequentialBenchmarkAnalysis,
@@ -1654,6 +1670,9 @@ def format_sequential_report(
     durations = analysis.duration_statistics
     sampling = analysis.sampling_statistics
     memory = analysis.post_operation_rss_statistics
+    incremental_rss_mib = (
+        result.incremental_rss_bytes / BYTES_PER_MIB
+    )
     lines = [
         "=" * 65,
         "SEQUENTIAL MEMORY BENCHMARK",
@@ -1673,23 +1692,23 @@ def format_sequential_report(
         "-" * 65,
         (
             f"Baseline RSS:       "
-            f"{result.baseline_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+            f"{_format_report_number(result.baseline_rss_bytes / BYTES_PER_MIB, 2)} MiB"
         ),
         (
             f"Peak recorded RSS:  "
-            f"{result.peak_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+            f"{_format_report_number(result.peak_rss_bytes / BYTES_PER_MIB, 2)} MiB"
         ),
         (
             f"Incremental RSS:    "
-            f"{result.incremental_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+            f"{_format_report_number(incremental_rss_mib, 2)} MiB"
         ),
         (
             f"Final RSS:          "
-            f"{result.final_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+            f"{_format_report_number(result.final_rss_bytes / BYTES_PER_MIB, 2)} MiB"
         ),
         (
             f"Residual RSS:       "
-            f"{result.residual_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+            f"{_format_report_number(result.residual_rss_bytes / BYTES_PER_MIB, 2)} MiB"
         ),
     ])
 
@@ -1701,13 +1720,13 @@ def format_sequential_report(
         "",
         "OPERATION DURATION",
         "-" * 65,
-        f"Minimum:            {durations.minimum:.3f} ms",
-        f"Maximum:            {durations.maximum:.3f} ms",
-        f"Mean:               {durations.mean:.3f} ms",
-        f"Median:             {durations.median:.3f} ms",
+        f"Minimum:            {_format_report_number(durations.minimum, 3)} ms",
+        f"Maximum:            {_format_report_number(durations.maximum, 3)} ms",
+        f"Mean:               {_format_report_number(durations.mean, 3)} ms",
+        f"Median:             {_format_report_number(durations.median, 3)} ms",
         (
             f"Standard deviation: "
-            f"{durations.standard_deviation:.3f} ms"
+            f"{_format_report_number(durations.standard_deviation, 3)} ms"
         ),
     ])
 
@@ -1719,17 +1738,17 @@ def format_sequential_report(
         "",
         "POST-OPERATION MEMORY",
         "-" * 65,
-        f"Minimum RSS:        {memory.minimum:.3f} MiB",
-        f"Maximum RSS:        {memory.maximum:.3f} MiB",
-        f"Average RSS:        {memory.mean:.3f} MiB",
-        f"Median RSS:         {memory.median:.3f} MiB",
+        f"Minimum RSS:        {_format_report_number(memory.minimum, 3)} MiB",
+        f"Maximum RSS:        {_format_report_number(memory.maximum, 3)} MiB",
+        f"Average RSS:        {_format_report_number(memory.mean, 3)} MiB",
+        f"Median RSS:         {_format_report_number(memory.median, 3)} MiB",
         (
             f"Standard deviation: "
-            f"{memory.standard_deviation:.3f} MiB"
+            f"{_format_report_number(memory.standard_deviation, 3)} MiB"
         ),
         (
             f"Memory growth:      "
-            f"{analysis.post_operation_growth_mib:.3f} MiB"
+            f"{_format_report_number(analysis.post_operation_growth_mib, 3)} MiB"
         ),
     ])
 
@@ -1746,13 +1765,13 @@ def format_sequential_report(
     if sampling is not None:
         lines.extend([
             f"Intervals measured: {sampling.count}",
-            f"Minimum interval:   {sampling.minimum:.3f} ms",
-            f"Maximum interval:   {sampling.maximum:.3f} ms",
-            f"Average interval:   {sampling.mean:.3f} ms",
-            f"Median interval:    {sampling.median:.3f} ms",
+            f"Minimum interval:   {_format_report_number(sampling.minimum, 3)} ms",
+            f"Maximum interval:   {_format_report_number(sampling.maximum, 3)} ms",
+            f"Average interval:   {_format_report_number(sampling.mean, 3)} ms",
+            f"Median interval:    {_format_report_number(sampling.median, 3)} ms",
             (
                 f"Standard deviation: "
-                f"{sampling.standard_deviation:.3f} ms"
+                f"{_format_report_number(sampling.standard_deviation, 3)} ms"
             ),
         ])
     else:
@@ -1789,7 +1808,8 @@ def _append_report_statistics(
         ("Standard deviation", values.standard_deviation),
     ):
         lines.append(
-            f"    {statistic:<21}: {value:.2f} {unit}"
+            f"    {statistic:<21}: "
+            f"{_format_report_number(value, 2)} {unit}"
         )
 
 
@@ -1856,7 +1876,11 @@ def format_concurrent_report(
         ("Peak incremental RSS", result.incremental_rss_bytes / mib),
         ("Experiment residual RSS", result.residual_rss_bytes / mib),
     ):
-        _append_report_line(lines, label, f"{value:.2f} MiB")
+        _append_report_line(
+            lines,
+            label,
+            f"{_format_report_number(value, 2)} MiB",
+        )
 
     lines.extend(["", "C. BATCH RSS STATISTICS (MiB)"])
     for label, values in (
@@ -1880,11 +1904,15 @@ def format_concurrent_report(
         ("P95", analysis.duration_percentiles.p95),
         ("P99", analysis.duration_percentiles.p99),
     ):
-        _append_report_line(lines, label, f"{value:.2f} ms")
+        _append_report_line(
+            lines,
+            label,
+            f"{_format_report_number(value, 2)} ms",
+        )
     _append_report_line(
         lines,
         "Total active batch duration",
-        f"{result.total_batch_duration_ms:.2f} ms",
+        f"{_format_report_number(result.total_batch_duration_ms, 2)} ms",
     )
 
     lines.extend(["", "E. THROUGHPUT (operations/second)"])
@@ -1897,7 +1925,7 @@ def format_concurrent_report(
     _append_report_line(
         lines,
         "Aggregate active-batch throughput",
-        f"{analysis.active_batch_throughput:.2f} ops/s",
+        f"{_format_report_number(analysis.active_batch_throughput, 2)} ops/s",
     )
 
     prediction = analysis.memory_prediction
@@ -1913,11 +1941,15 @@ def format_concurrent_report(
         ("Signed prediction error", prediction.signed_prediction_error_mib),
         ("Absolute prediction error", prediction.absolute_prediction_error_mib),
     ):
-        _append_report_line(lines, label, f"{value:.2f} MiB")
+        _append_report_line(
+            lines,
+            label,
+            f"{_format_report_number(value, 2)} MiB",
+        )
     _append_report_line(
         lines,
         "Percentage prediction error",
-        f"{prediction.percentage_prediction_error:.4f}%",
+        f"{_format_report_number(prediction.percentage_prediction_error, 4)}%",
     )
 
     growth = analysis.memory_growth
@@ -1931,7 +1963,11 @@ def format_concurrent_report(
         ("Final RSS growth", growth.final_rss_growth_mib),
         ("Experiment residual RSS", growth.experiment_residual_mib),
     ):
-        _append_report_line(lines, label, f"{value:.2f} MiB")
+        _append_report_line(
+            lines,
+            label,
+            f"{_format_report_number(value, 2)} MiB",
+        )
 
     lines.extend(["", "H. MEMORY SAMPLING QUALITY"])
     _append_report_line(
@@ -1975,13 +2011,13 @@ def format_concurrent_report(
             lines.append(
                 f"{batch.batch_number:5d} | "
                 f"{batch.completed_operations:10d} | "
-                f"{batch.baseline_rss_bytes / mib:12.2f} | "
-                f"{batch.peak_rss_bytes / mib:8.2f} | "
-                f"{batch.incremental_rss_bytes / mib:15.2f} | "
-                f"{batch.final_rss_bytes / mib:9.2f} | "
-                f"{batch.residual_rss_bytes / mib:11.2f} | "
-                f"{batch.duration_ms:11.2f} | "
-                f"{batch.throughput_per_second:16.2f} | "
+                f"{_format_report_number(batch.baseline_rss_bytes / mib, 2):>12} | "
+                f"{_format_report_number(batch.peak_rss_bytes / mib, 2):>8} | "
+                f"{_format_report_number(batch.incremental_rss_bytes / mib, 2):>15} | "
+                f"{_format_report_number(batch.final_rss_bytes / mib, 2):>9} | "
+                f"{_format_report_number(batch.residual_rss_bytes / mib, 2):>11} | "
+                f"{_format_report_number(batch.duration_ms, 2):>11} | "
+                f"{_format_report_number(batch.throughput_per_second, 2):>16} | "
                 f"{len(batch.samples):7d}"
             )
 
@@ -2045,25 +2081,43 @@ def format_memory_capacity_report(
         "=" * 68,
     ]
     for label, value in (
-        ("Container memory", f"{estimate.container_memory_mib:.2f} MiB"),
-        ("Application baseline memory", f"{estimate.baseline_memory_mib:.2f} MiB"),
-        ("Reserve fraction", f"{estimate.reserve_fraction * 100:.2f}%"),
-        ("Reserved memory", f"{estimate.reserved_memory_mib:.2f} MiB"),
-        ("Memory per operation", f"{estimate.memory_per_operation_mib:.2f} MiB"),
+        (
+            "Container memory",
+            f"{_format_report_number(estimate.container_memory_mib, 2)} MiB",
+        ),
+        (
+            "Application baseline memory",
+            f"{_format_report_number(estimate.baseline_memory_mib, 2)} MiB",
+        ),
+        (
+            "Reserve fraction",
+            f"{_format_report_number(estimate.reserve_fraction * 100, 2)}%",
+        ),
+        (
+            "Reserved memory",
+            f"{_format_report_number(estimate.reserved_memory_mib, 2)} MiB",
+        ),
+        (
+            "Memory per operation",
+            f"{_format_report_number(estimate.memory_per_operation_mib, 2)} MiB",
+        ),
         (
             "Available workload memory",
-            f"{estimate.available_workload_memory_mib:.2f} MiB",
+            f"{_format_report_number(estimate.available_workload_memory_mib, 2)} MiB",
         ),
         ("Maximum modeled concurrency", str(estimate.maximum_concurrent_operations)),
         (
             "Allocated workload memory",
-            f"{estimate.allocated_workload_memory_mib:.2f} MiB",
+            f"{_format_report_number(estimate.allocated_workload_memory_mib, 2)} MiB",
         ),
         (
             "Remaining workload memory",
-            f"{estimate.remaining_workload_memory_mib:.2f} MiB",
+            f"{_format_report_number(estimate.remaining_workload_memory_mib, 2)} MiB",
         ),
-        ("Total modeled memory", f"{estimate.total_modeled_memory_mib:.2f} MiB"),
+        (
+            "Total modeled memory",
+            f"{_format_report_number(estimate.total_modeled_memory_mib, 2)} MiB",
+        ),
         (
             "Baseline and reserve fit",
             "Yes" if estimate.baseline_and_reserve_fit else "No",
@@ -2113,23 +2167,38 @@ def format_memory_requirement_report(
             "Desired concurrent operations",
             str(estimate.desired_concurrent_operations),
         ),
-        ("Application baseline memory", f"{estimate.baseline_memory_mib:.2f} MiB"),
-        ("Memory per operation", f"{estimate.memory_per_operation_mib:.2f} MiB"),
-        ("Reserve fraction", f"{estimate.reserve_fraction * 100:.2f}%"),
-        ("Workload memory", f"{estimate.workload_memory_mib:.2f} MiB"),
+        (
+            "Application baseline memory",
+            f"{_format_report_number(estimate.baseline_memory_mib, 2)} MiB",
+        ),
+        (
+            "Memory per operation",
+            f"{_format_report_number(estimate.memory_per_operation_mib, 2)} MiB",
+        ),
+        (
+            "Reserve fraction",
+            f"{_format_report_number(estimate.reserve_fraction * 100, 2)}%",
+        ),
+        (
+            "Workload memory",
+            f"{_format_report_number(estimate.workload_memory_mib, 2)} MiB",
+        ),
         (
             "Minimum unrounded memory",
-            f"{estimate.minimum_unrounded_memory_mib:.2f} MiB",
+            f"{_format_report_number(estimate.minimum_unrounded_memory_mib, 2)} MiB",
         ),
         (
             "Required container memory",
             f"{estimate.required_container_memory_mib} MiB "
             "(modeled minimum, rounded up to whole MiB)",
         ),
-        ("Reserved memory", f"{estimate.reserved_memory_mib:.2f} MiB"),
+        (
+            "Reserved memory",
+            f"{_format_report_number(estimate.reserved_memory_mib, 2)} MiB",
+        ),
         (
             "Remaining workload memory",
-            f"{estimate.remaining_workload_memory_mib:.2f} MiB",
+            f"{_format_report_number(estimate.remaining_workload_memory_mib, 2)} MiB",
         ),
     ):
         _append_report_line(lines, label, value)
@@ -2548,10 +2617,15 @@ def _collect_workload_metadata(
         except (AttributeError, OSError):
             available_cpu_count = None
 
-    total_memory = getattr(before_virtual_memory, "total", 0)
-    available_memory = getattr(before_virtual_memory, "available", 0)
-    total_memory_mib = total_memory / BYTES_PER_MIB
-    available_memory_mib = available_memory / BYTES_PER_MIB
+    total_memory = getattr(before_virtual_memory, "total", None)
+    available_memory = getattr(before_virtual_memory, "available", None)
+
+    def format_host_memory(value: object) -> str:
+        if type(value) is not int or value < 0:
+            return "unavailable"
+        return (
+            f"{_format_report_number(value / BYTES_PER_MIB, 2)} MiB"
+        )
 
     argon2 = _argon2_configuration()
     metadata = {
@@ -2566,9 +2640,9 @@ def _collect_workload_metadata(
             if available_cpu_count is not None
             else "unavailable"
         ),
-        "Total host memory": f"{total_memory_mib:.2f} MiB",
+        "Total host memory": format_host_memory(total_memory),
         "Available host memory before execution": (
-            f"{available_memory_mib:.2f} MiB"
+            format_host_memory(available_memory)
         ),
         "Argon2-cffi version": _installed_package_version("argon2-cffi"),
         "psutil version": _installed_package_version("psutil"),
@@ -2600,10 +2674,17 @@ def _collect_workload_metadata(
         metadata["Observed sampling intervals"] = (
             "See sequential sampling statistics"
         )
-        metadata["Theoretical memory per operation"] = (
-            f"{argon2.get('memory_cost_mib', '64.00')} MiB "
-            "(configured Argon2 memory cost)"
-        )
+        memory_cost_mib = argon2.get("memory_cost_mib")
+        if memory_cost_mib is None:
+            metadata["Theoretical memory per operation"] = (
+                "unavailable (Argon2 configuration unavailable)"
+                if not argon2
+                else "unavailable (Argon2 memory cost not available)"
+            )
+        else:
+            metadata["Theoretical memory per operation"] = (
+                f"{memory_cost_mib} MiB (configured Argon2 memory cost)"
+            )
         metadata["Advisory memory safety configuration"] = (
             "65 MiB per sequential operation estimate plus "
             "512 MiB available-memory reserve"

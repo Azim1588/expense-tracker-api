@@ -1945,6 +1945,192 @@ def test_concurrent_workload_preserves_worker_failure_when_monitor_cleanup_fails
     )
 
 
+def test_concurrent_workload_propagates_monitor_stop_failure_after_success(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    state = {"monitor_stopped": False, "executor_shutdown": False}
+
+    class StopFailureMonitor:
+        def __init__(self, interval_seconds):
+            self.interval_seconds = interval_seconds
+
+        def start(self):
+            return None
+
+        def stop(self):
+            state["monitor_stopped"] = True
+            raise OSError("Synthetic monitor stop failure")
+
+        @property
+        def samples(self):
+            return ()
+
+    class ImmediateFuture:
+        def __init__(self, operation):
+            self.error = None
+            try:
+                operation()
+            except BaseException as exc:
+                self.error = exc
+
+        def result(self):
+            if self.error is not None:
+                raise self.error
+
+    class TrackingExecutor:
+        def __init__(self, max_workers):
+            self.max_workers = max_workers
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            state["executor_shutdown"] = True
+            return False
+
+        def submit(self, operation):
+            return ImmediateFuture(operation)
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "MemoryMonitor",
+        StopFailureMonitor,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        TrackingExecutor,
+    )
+    operations = []
+
+    with pytest.raises(OSError, match="Synthetic monitor stop failure"):
+        run_concurrent_workload(
+            "Monitor stop failure",
+            lambda: operations.append("completed"),
+            workers=1,
+        )
+
+    assert operations == ["completed"]
+    assert state == {
+        "monitor_stopped": True,
+        "executor_shutdown": True,
+    }
+
+
+def test_concurrent_workload_stops_monitor_when_executor_creation_fails(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    monitors = []
+
+    class TrackingMonitor:
+        def __init__(self, interval_seconds):
+            self.stopped = False
+            monitors.append(self)
+
+        def start(self):
+            return None
+
+        def stop(self):
+            self.stopped = True
+
+    def fail_executor_creation(*args, **kwargs):
+        raise RuntimeError("Synthetic executor construction failure")
+
+    monkeypatch.setattr(memory_benchmark, "MemoryMonitor", TrackingMonitor)
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        fail_executor_creation,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic executor construction failure",
+    ):
+        run_concurrent_workload(
+            "Executor constructor failure",
+            lambda: None,
+            workers=1,
+        )
+
+    assert len(monitors) == 1
+    assert monitors[0].stopped is True
+
+
+def test_concurrent_partial_submission_preserves_error_when_barrier_abort_fails(
+    monkeypatch,
+):
+    configure_sufficient_concurrent_memory(monkeypatch)
+    state = {"aborted": False, "monitor_stopped": False, "shutdown": False}
+
+    class FailedMonitor:
+        def __init__(self, interval_seconds):
+            pass
+
+        def start(self):
+            return None
+
+        def stop(self):
+            state["monitor_stopped"] = True
+
+    class FailedBarrier:
+        def __init__(self, parties, timeout=None):
+            pass
+
+        def abort(self):
+            state["aborted"] = True
+            raise OSError("Synthetic barrier abort failure")
+
+    class FailedFuture:
+        def result(self):
+            raise ValueError("Synthetic submitted worker failure")
+
+    class PartialExecutor:
+        def __init__(self, max_workers):
+            self.submissions = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            state["shutdown"] = True
+            return False
+
+        def submit(self, operation):
+            self.submissions += 1
+            if self.submissions == 1:
+                return FailedFuture()
+            raise RuntimeError("Synthetic primary submission failure")
+
+    monkeypatch.setattr(memory_benchmark, "MemoryMonitor", FailedMonitor)
+    monkeypatch.setattr(memory_benchmark.threading, "Barrier", FailedBarrier)
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        PartialExecutor,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic primary submission failure",
+    ) as error:
+        run_concurrent_workload(
+            "Partial submission with cleanup failure",
+            lambda: None,
+            workers=2,
+        )
+
+    assert any("barrier cleanup also failed" in note.lower() for note in error.value.__notes__)
+    assert any("Synthetic submitted worker failure" in note for note in error.value.__notes__)
+    assert state == {
+        "aborted": True,
+        "monitor_stopped": True,
+        "shutdown": True,
+    }
+
+
 def test_concurrent_workload_propagates_barrier_failure(
     monkeypatch,
 ):
@@ -2153,6 +2339,7 @@ def configure_sustained_doubles(
     available_mib=(4096,),
     rss_values=(100,),
     barrier_failures=(),
+    barrier_abort_failures=(),
     monitor_start_failures=(),
     monitor_stop_failures=(),
     fail_submit_at=None,
@@ -2191,6 +2378,8 @@ def configure_sustained_doubles(
 
         def abort(self):
             self.aborted = True
+            if self.index in barrier_abort_failures:
+                raise OSError("Simulated sustained barrier abort failure")
 
     class FakeMonitor:
         def __init__(self, interval_seconds):
@@ -2778,6 +2967,114 @@ def test_sustained_workload_preserves_execution_error_during_cleanup(
         "Simulated sustained executor shutdown failure" in note
         for note in error.value.__notes__
     )
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_workload_propagates_shutdown_failure_after_success(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch, fail_shutdown=True)
+
+    with pytest.raises(OSError, match="executor shutdown failure"):
+        run_sustained_workload(
+            "Shutdown failure",
+            lambda: None,
+            workers=1,
+            batches=1,
+        )
+
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_executor_construction_failure_creates_no_resources(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch)
+
+    def fail_executor_creation(*args, **kwargs):
+        raise RuntimeError("Synthetic sustained executor construction failure")
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        fail_executor_creation,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic sustained executor construction failure",
+    ):
+        run_sustained_workload(
+            "Executor constructor failure",
+            lambda: None,
+            workers=1,
+            batches=2,
+        )
+
+    assert state["executors"] == []
+    assert state["monitors"] == []
+
+
+def test_sustained_workload_retains_multiple_worker_failures(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch)
+    calls = []
+
+    def fail_each_worker():
+        calls.append(len(calls) + 1)
+        raise RuntimeError(f"Synthetic worker {calls[-1]} failure")
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic worker 1 failure",
+    ) as error:
+        run_sustained_workload(
+            "Multiple worker failures",
+            fail_each_worker,
+            workers=3,
+            batches=4,
+        )
+
+    assert calls == [1, 2, 3]
+    assert len(state["barriers"]) == 1
+    assert state["barriers"][0].aborted is True
+    assert any("Synthetic worker 2 failure" in note for note in error.value.__notes__)
+    assert any("Synthetic worker 3 failure" in note for note in error.value.__notes__)
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_partial_submission_preserves_primary_and_secondary_failures(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        fail_submit_at=2,
+        barrier_abort_failures=(1,),
+    )
+
+    def fail_submitted_worker():
+        raise ValueError("Synthetic submitted worker failure")
+
+    with pytest.raises(
+        RuntimeError,
+        match="sustained submission failure",
+    ) as error:
+        run_sustained_workload(
+            "Partial submission",
+            fail_submitted_worker,
+            workers=2,
+            batches=3,
+        )
+
+    notes = error.value.__notes__
+    assert any("barrier cleanup also failed" in note.lower() for note in notes)
+    assert any("Synthetic submitted worker failure" in note for note in notes)
+    assert state["barriers"][0].aborted is True
+    assert len(state["barriers"]) == 1
     assert state["monitors"][0].stopped is True
     assert state["executors"][0].shutdown_called is True
 
@@ -3470,6 +3767,94 @@ def test_concurrent_analysis_rejects_invalid_batch_duration(
 
     with pytest.raises(ValueError, match="Duration.*nonnegative"):
         analyze_concurrent_result(make_analysis_result([batch]))
+
+
+def test_concurrent_analysis_rejects_non_numeric_duration():
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=1,
+        started_at_ns="invalid",
+        finished_at_ns=1,
+        baseline_rss_bytes=100 * 1024**2,
+        final_rss_bytes=100 * 1024**2,
+        samples=(),
+    )
+
+    with pytest.raises(TypeError, match="Duration.*numeric"):
+        analyze_concurrent_result(make_analysis_result([batch]))
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    [1.5, True],
+    ids=["float", "boolean"],
+)
+def test_concurrent_analysis_rejects_non_integer_sample_timestamps(
+    timestamp,
+):
+    batch = make_analysis_batch(
+        1,
+        100,
+        100,
+        101,
+        sample_points=((1, 120),),
+    )
+    invalid_sample = replace(batch.samples[0], timestamp_ns=timestamp)
+    result = make_analysis_result(
+        [replace(batch, samples=(invalid_sample,))],
+    )
+
+    with pytest.raises(TypeError, match="timestamps must be integers"):
+        analyze_concurrent_result(result)
+
+
+def test_concurrent_analysis_rejects_non_finite_derived_batch_memory():
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 100, 101)],
+        workers=2,
+    )
+
+    with pytest.raises(ValueError, match="Expected batch memory must be finite"):
+        analyze_concurrent_result(
+            result,
+            expected_memory_per_worker_mib=1e308,
+        )
+
+
+def test_huge_integer_configuration_is_rejected_before_resource_creation(
+    monkeypatch,
+):
+    def unexpected_resource(*args, **kwargs):
+        pytest.fail("A resource was created before numeric validation.")
+
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        unexpected_resource,
+    )
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "Process",
+        unexpected_resource,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "MemoryMonitor",
+        unexpected_resource,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        unexpected_resource,
+    )
+
+    with pytest.raises(ValueError, match="Estimated memory per worker"):
+        run_concurrent_workload(
+            "Huge integer configuration",
+            lambda: None,
+            workers=1,
+            estimated_memory_per_worker_mib=10**1000,
+        )
 
 
 def test_concurrent_analysis_does_not_mutate_input_or_cache_results(
@@ -4378,6 +4763,127 @@ def test_report_formatters_do_not_run_workloads_or_read_process_resources(
     format_memory_requirement_report(estimate_required_memory(1, 150))
 
 
+@pytest.mark.parametrize(
+    "formatter, args, expected_message",
+    [
+        (
+            memory_benchmark.format_concurrent_report,
+            (None, None),
+            "Result must be a ConcurrentBenchmarkResult",
+        ),
+        (
+            memory_benchmark.format_memory_capacity_report,
+            (None,),
+            "Estimate must be a MemoryCapacityEstimate",
+        ),
+        (
+            memory_benchmark.format_memory_requirement_report,
+            (None,),
+            "Estimate must be a MemoryRequirementEstimate",
+        ),
+    ],
+)
+def test_report_formatters_reject_invalid_public_input_types(
+    formatter,
+    args,
+    expected_message,
+):
+    with pytest.raises(TypeError, match=expected_message):
+        formatter(*args)
+
+
+def test_concurrent_report_rejects_invalid_analysis_type(
+    concurrent_analysis_result,
+):
+    with pytest.raises(
+        TypeError,
+        match="Analysis must be a ConcurrentBenchmarkAnalysis",
+    ):
+        format_concurrent_report(concurrent_analysis_result, None)
+
+
+def test_report_number_formatting_policy_for_rounded_zero():
+    formatter = memory_benchmark._format_report_number
+
+    assert formatter(-0.004, 2) == "0.00"
+    assert formatter(-0.006, 2) == "-0.01"
+    assert formatter(-12.345, 2) == "-12.35"
+    assert formatter(12.345, 2) == "12.35"
+
+
+def test_concurrent_report_normalizes_negative_zero_without_changing_metrics():
+    baseline = 100 * 1024**2
+    result = ConcurrentBenchmarkResult(
+        workload_name="Negative zero formatting",
+        workers=1,
+        baseline_rss_bytes=baseline,
+        final_rss_bytes=baseline - 1,
+        batches=(
+            ConcurrentBatchMeasurement(
+                batch_number=1,
+                completed_operations=1,
+                started_at_ns=0,
+                finished_at_ns=1_000_000_000,
+                baseline_rss_bytes=baseline,
+                final_rss_bytes=baseline - 1,
+                samples=(),
+            ),
+        ),
+    )
+    analysis = analyze_concurrent_result(result)
+    report = format_concurrent_report(result, analysis, include_batch_details=True)
+
+    assert result.residual_rss_bytes == -1
+    assert analysis.residual_rss_statistics.mean < 0
+    assert "Experiment residual RSS" in report
+    assert "-0.00 MiB" not in report
+    assert "-64.00 MiB" in report
+    batch_row = next(
+        line
+        for line in report.splitlines()
+        if line.startswith("    1 |")
+    )
+    assert batch_row.split("|")[6].strip() == "0.00"
+
+
+def test_all_report_formatters_normalize_values_at_display_precision():
+    sequential = make_sequential_result_stub()
+    sequential = replace(
+        sequential,
+        final_rss_bytes=sequential.baseline_rss_bytes - 1,
+        operations=(
+            replace(
+                sequential.operations[0],
+                rss_before_bytes=sequential.baseline_rss_bytes,
+                rss_after_bytes=sequential.baseline_rss_bytes - 1,
+            ),
+        ),
+    )
+    sequential_report = memory_benchmark.format_sequential_report(
+        sequential,
+        make_sequential_analysis_stub(),
+    )
+    assert "Residual RSS:       0.00 MiB" in sequential_report
+    assert "-0.000" not in sequential_report
+
+    capacity = replace(
+        calculate_memory_capacity(512, 150),
+        available_workload_memory_mib=-0.004,
+    )
+    capacity_report = format_memory_capacity_report(capacity)
+    assert "Available workload memory" in capacity_report
+    assert "0.00 MiB" in capacity_report
+    assert "-0.00 MiB" not in capacity_report
+
+    requirement = replace(
+        estimate_required_memory(1, 150),
+        workload_memory_mib=-0.004,
+    )
+    requirement_report = format_memory_requirement_report(requirement)
+    assert "Workload memory" in requirement_report
+    assert "-0.00 MiB" not in requirement_report
+
+
 # ============================================================
 # Password memory benchmark CLI tests
 # ============================================================
@@ -4853,6 +5359,81 @@ def test_cli_concurrent_dispatch_uses_sustained_runner(monkeypatch, capsys):
     assert "0.250000 seconds" in captured.out
 
 
+def test_cli_concurrent_verification_prepares_and_dispatches_workload(
+    monkeypatch,
+    capsys,
+):
+    events = []
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: None,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: events.append("hash") or "stored-hash",
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "create_password_verification_workload",
+        lambda stored_hash: (
+            events.append(("create-verifier", stored_hash))
+            or (lambda: events.append("verify") or True)
+        ),
+    )
+
+    def fake_runner(name, operation, workers, interval, **kwargs):
+        events.append(("runner", name, workers))
+        assert operation() is True
+        return ConcurrentBenchmarkResult(
+            workload_name=name,
+            workers=workers,
+            baseline_rss_bytes=100 * 1024**2,
+            final_rss_bytes=101 * 1024**2,
+            batches=(
+                make_analysis_batch(
+                    1,
+                    100,
+                    100,
+                    101,
+                    completed_operations=workers,
+                ),
+            ),
+        )
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_concurrent_workload",
+        fake_runner,
+    )
+
+    assert main([
+        "--mode",
+        "concurrent",
+        "--workload",
+        "verification",
+    ]) == 0
+
+    assert events == [
+        "hash",
+        ("create-verifier", "stored-hash"),
+        ("runner", "Password verification", 1),
+        "verify",
+    ]
+    assert "Password verification" in capsys.readouterr().out
+
+
 def make_concurrent_result_stub(batches=1):
     batch_list = tuple(
         make_analysis_batch(
@@ -4993,6 +5574,430 @@ def test_cli_other_filesystem_failure_returns_one(
     error_output = capsys.readouterr().err
     assert "Filesystem failure" in error_output
     assert "synthetic filesystem denial" in error_output
+
+
+def test_cli_persistence_rejects_file_as_destination_parent(
+    tmp_path,
+    capsys,
+):
+    parent_file = tmp_path / "not-a-directory"
+    parent_file.write_text("preserve parent contents", encoding="utf-8")
+    destination = parent_file / "report.txt"
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 1
+
+    assert parent_file.read_text(encoding="utf-8") == "preserve parent contents"
+    assert "Report parent is not a directory" in capsys.readouterr().err
+
+
+def test_cli_persistence_reports_target_open_permission_failure(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    destination = tmp_path / "denied.txt"
+    original_open = Path.open
+
+    def fail_target_open(path, *args, **kwargs):
+        if path == destination:
+            raise PermissionError("synthetic target permission denial")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_target_open)
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 1
+
+    assert not destination.exists()
+    error_output = capsys.readouterr().err
+    assert "Filesystem failure" in error_output
+    assert "synthetic target permission denial" in error_output
+
+
+def test_cli_persistence_reports_parent_creation_failure(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    parent = tmp_path / "unavailable"
+    destination = parent / "report.txt"
+    original_mkdir = Path.mkdir
+
+    def fail_parent_creation(path, *args, **kwargs):
+        if path == parent:
+            raise PermissionError("synthetic parent creation denial")
+        return original_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", fail_parent_creation)
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 1
+
+    assert not destination.exists()
+    error_output = capsys.readouterr().err
+    assert "Filesystem failure" in error_output
+    assert "synthetic parent creation denial" in error_output
+
+
+def test_cli_persistence_reports_parent_removed_after_creation(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    parent = tmp_path / "removed-after-create"
+    destination = parent / "report.txt"
+    original_mkdir = Path.mkdir
+
+    def remove_created_parent(path, *args, **kwargs):
+        result = original_mkdir(path, *args, **kwargs)
+        if path == parent:
+            path.rmdir()
+        return result
+
+    monkeypatch.setattr(Path, "mkdir", remove_created_parent)
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 1
+
+    assert not parent.exists()
+    assert not destination.exists()
+    assert "Report parent is not a directory" in capsys.readouterr().err
+
+
+def test_cli_mode_alias_resolves_sequential_and_concurrent_defaults():
+    parser = build_argument_parser()
+    sequential = memory_benchmark._resolve_cli_configuration(
+        parser.parse_args(["--mode", "sequential"]),
+    )
+    concurrent = memory_benchmark._resolve_cli_configuration(
+        parser.parse_args(["--mode", "concurrent"]),
+    )
+
+    assert sequential.workload == "hashing"
+    assert sequential.iterations == 10
+    assert sequential.interval_seconds == 0.001
+    assert concurrent.workload == "hashing"
+    assert concurrent.workers == 1
+    assert concurrent.batches == 1
+    assert concurrent.recovery_seconds == 0.5
+
+
+@pytest.mark.parametrize(
+    "argv, message",
+    [
+        (
+            ["--mode", "capacity", "--baseline-memory", "150"],
+            "--container-memory is required",
+        ),
+        (
+            ["--mode", "capacity", "--container-memory", "2048"],
+            "--baseline-memory is required",
+        ),
+        (
+            ["--mode", "requirement", "--baseline-memory", "150"],
+            "--desired-operations is required",
+        ),
+        (
+            ["--mode", "requirement", "--desired-operations", "1"],
+            "--baseline-memory is required",
+        ),
+        (
+            [
+                "--mode",
+                "capacity",
+                "--container-memory",
+                "2048",
+                "--baseline-memory",
+                "150",
+                "--workers",
+                "2",
+            ],
+            "Arguments do not apply to capacity mode",
+        ),
+    ],
+)
+def test_cli_mode_alias_rejects_missing_or_incompatible_arguments(
+    argv,
+    message,
+    capsys,
+):
+    assert main(argv) == 2
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--mode", "sequential", "--iterations", "not-an-integer"],
+        ["--mode", "concurrent", "--recovery-seconds", "not-a-float"],
+        ["--mode", "sequential", "--interval-seconds", "not-a-float"],
+        [
+            "--mode",
+            "requirement",
+            "--desired-operations",
+            "not-an-integer",
+            "--baseline-memory",
+            "150",
+        ],
+        [
+            "--mode",
+            "capacity",
+            "--container-memory",
+            "2048",
+            "--baseline-memory",
+            "150",
+            "--reserve-fraction",
+            "not-a-float",
+        ],
+    ],
+    ids=[
+        "malformed-positive-integer",
+        "malformed-nonnegative-float",
+        "malformed-positive-float",
+        "malformed-nonnegative-integer",
+        "malformed-reserve-fraction",
+    ],
+)
+def test_cli_mode_alias_rejects_malformed_numeric_tokens(
+    argv,
+    capsys,
+):
+    assert main(argv) == 2
+    assert capsys.readouterr().err
+
+
+def test_cli_mode_alias_accepts_explicit_reserve_fraction(capsys):
+    assert main([
+        "--mode",
+        "capacity",
+        "--container-memory",
+        "2048",
+        "--baseline-memory",
+        "150",
+        "--reserve-fraction",
+        "0.1",
+    ]) == 0
+
+    assert "10.00%" in capsys.readouterr().out
+
+
+def test_cli_resource_metadata_failure_stops_before_workload_or_persistence(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    destination = tmp_path / "must-not-exist.txt"
+
+    def fail_virtual_memory():
+        raise OSError("synthetic host memory metadata failure")
+
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        fail_virtual_memory,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: pytest.fail("The password workload should not execute."),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sequential_workload",
+        lambda *args, **kwargs: pytest.fail(
+            "The sequential runner should not execute."
+        ),
+    )
+
+    assert main([
+        "sequential",
+        "--output",
+        str(destination),
+    ]) == 1
+
+    assert not destination.exists()
+    error_output = capsys.readouterr().err
+    assert "Resource metadata failure" in error_output
+    assert "synthetic host memory metadata failure" in error_output
+
+
+def test_workload_metadata_marks_unavailable_optional_values_explicitly(
+    monkeypatch,
+):
+    monkeypatch.setattr(os, "process_cpu_count", None, raising=False)
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_argon2_configuration",
+        lambda: {},
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_installed_package_version",
+        lambda name: "not installed",
+    )
+    args = memory_benchmark._resolve_cli_configuration(
+        build_argument_parser().parse_args(["--mode", "sequential"]),
+    )
+
+    metadata = memory_benchmark._collect_workload_metadata(
+        experiment_start="start",
+        experiment_completion="finish",
+        before_virtual_memory=SimpleNamespace(),
+        mode="sequential",
+        args=args,
+    )
+
+    assert metadata["Available CPU count"] == "unavailable"
+    assert metadata["Total host memory"] == "unavailable"
+    assert metadata["Available host memory before execution"] == "unavailable"
+    assert metadata["Argon2-cffi version"] == "not installed"
+    assert metadata["Theoretical memory per operation"] == (
+        "unavailable (Argon2 configuration unavailable)"
+    )
+    assert "Argon2 memory cost" not in metadata
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [AttributeError("provider unavailable"), OSError("provider failed")],
+    ids=["attribute-error", "os-error"],
+)
+def test_workload_metadata_marks_failing_cpu_count_provider_unavailable(
+    monkeypatch,
+    failure,
+):
+    def fail_process_cpu_count():
+        raise failure
+
+    monkeypatch.setattr(os, "process_cpu_count", fail_process_cpu_count, raising=False)
+    monkeypatch.setattr(memory_benchmark, "_argon2_configuration", lambda: {})
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_installed_package_version",
+        lambda name: "available",
+    )
+    args = memory_benchmark._resolve_cli_configuration(
+        build_argument_parser().parse_args(["--mode", "sequential"]),
+    )
+
+    metadata = memory_benchmark._collect_workload_metadata(
+        experiment_start="start",
+        experiment_completion="finish",
+        before_virtual_memory=SimpleNamespace(total=1, available=1),
+        mode="sequential",
+        args=args,
+    )
+
+    assert metadata["Available CPU count"] == "unavailable"
+
+
+def test_argon2_metadata_omits_missing_fields_and_supports_type_repr(
+    monkeypatch,
+):
+    class TypeRepresentation:
+        name = None
+
+        def __str__(self):
+            return "ArgonType.ID"
+
+    monkeypatch.setattr(
+        memory_benchmark.benchmark_security,
+        "_password_hasher",
+        SimpleNamespace(
+            time_cost=3,
+            memory_cost=65_536,
+            parallelism=2,
+            type=TypeRepresentation(),
+        ),
+    )
+
+    configuration = memory_benchmark._argon2_configuration()
+
+    assert configuration["time_cost"] == "3"
+    assert configuration["memory_cost_mib"] == "64.00"
+    assert configuration["parallelism"] == "2"
+    assert configuration["type"] == "ID"
+    assert "hash_len" not in configuration
+    assert "salt_len" not in configuration
+
+
+def test_argon2_metadata_handles_missing_memory_and_type_fields(monkeypatch):
+    monkeypatch.setattr(
+        memory_benchmark.benchmark_security,
+        "_password_hasher",
+        None,
+    )
+    assert memory_benchmark._argon2_configuration() == {}
+
+    monkeypatch.setattr(
+        memory_benchmark.benchmark_security,
+        "_password_hasher",
+        SimpleNamespace(
+            time_cost=2,
+            memory_cost=None,
+            parallelism=1,
+            type=None,
+        ),
+    )
+    configuration = memory_benchmark._argon2_configuration()
+
+    assert configuration == {
+        "time_cost": "2",
+        "parallelism": "1",
+    }
+
+
+def test_cli_mode_alias_requirement_defaults_without_real_workload(capsys):
+    assert main([
+        "--mode",
+        "requirement",
+        "--desired-operations",
+        "1",
+        "--baseline-memory",
+        "0",
+    ]) == 0
+
+    assert "MEMORY REQUIREMENT ESTIMATE" in capsys.readouterr().out
+
+
+def test_missing_installed_package_metadata_is_explicit(monkeypatch):
+    def unavailable_version(distribution_name):
+        raise memory_benchmark.PackageNotFoundError(distribution_name)
+
+    monkeypatch.setattr(memory_benchmark, "version", unavailable_version)
+
+    assert memory_benchmark._installed_package_version("missing-package") == (
+        "not installed"
+    )
 
 
 def test_cli_infeasible_capacity_returns_success(capsys):
