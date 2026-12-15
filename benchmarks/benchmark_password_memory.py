@@ -1804,6 +1804,386 @@ def print_sequential_report(
     print("=" * 65)
 
 
+def _append_report_statistics(
+    lines: list[str],
+    label: str,
+    values: MeasurementStatistics,
+    unit: str,
+) -> None:
+    lines.append(f"  {label}:")
+    lines.append(f"    {'Count':<21}: {values.count}")
+    for statistic, value in (
+        ("Minimum", values.minimum),
+        ("Maximum", values.maximum),
+        ("Mean", values.mean),
+        ("Median", values.median),
+        ("Standard deviation", values.standard_deviation),
+    ):
+        lines.append(
+            f"    {statistic:<21}: {value:.2f} {unit}"
+        )
+
+
+def _append_report_line(
+    lines: list[str],
+    label: str,
+    value: str,
+) -> None:
+    lines.append(f"  {label:<42}: {value}")
+
+
+def _validate_concurrent_report_inputs(
+    result: ConcurrentBenchmarkResult,
+    analysis: ConcurrentBenchmarkAnalysis,
+) -> None:
+    if not isinstance(result, ConcurrentBenchmarkResult):
+        raise TypeError(
+            "Result must be a ConcurrentBenchmarkResult."
+        )
+    if not isinstance(analysis, ConcurrentBenchmarkAnalysis):
+        raise TypeError(
+            "Analysis must be a ConcurrentBenchmarkAnalysis."
+        )
+    if result.batch_count != analysis.batch_count:
+        raise ValueError(
+            "Result and analysis batch counts do not match."
+        )
+    if result.total_operations != analysis.total_operations:
+        raise ValueError(
+            "Result and analysis operation counts do not match."
+        )
+
+
+def format_concurrent_report(
+    result: ConcurrentBenchmarkResult,
+    analysis: ConcurrentBenchmarkAnalysis,
+    *,
+    include_batch_details: bool = False,
+) -> str:
+    """Return a deterministic concurrent benchmark report.
+
+    Matching batch and operation counts are checked, but do not prove that
+    the supplied analysis was calculated from this exact result.
+    """
+    _validate_concurrent_report_inputs(result, analysis)
+
+    mib = BYTES_PER_MIB
+    lines = [
+        "CONCURRENT PASSWORD MEMORY BENCHMARK REPORT",
+        "=" * 68,
+        "",
+        "A. REPORT IDENTIFICATION",
+    ]
+    _append_report_line(lines, "Workload", result.workload_name)
+    _append_report_line(lines, "Workers", str(result.workers))
+    _append_report_line(lines, "Completed batches", str(result.batch_count))
+    _append_report_line(lines, "Completed operations", str(result.total_operations))
+
+    lines.extend(["", "B. RSS MEMORY SUMMARY (MiB)"])
+    for label, value in (
+        ("Baseline RSS", result.baseline_rss_bytes / mib),
+        ("Maximum observed RSS", result.peak_rss_bytes / mib),
+        ("Final RSS", result.final_rss_bytes / mib),
+        ("Peak incremental RSS", result.incremental_rss_bytes / mib),
+        ("Experiment residual RSS", result.residual_rss_bytes / mib),
+    ):
+        _append_report_line(lines, label, f"{value:.2f} MiB")
+
+    lines.extend(["", "C. BATCH RSS STATISTICS (MiB)"])
+    for label, values in (
+        ("Baseline RSS", analysis.baseline_rss_statistics),
+        ("Peak RSS", analysis.peak_rss_statistics),
+        ("Final RSS", analysis.final_rss_statistics),
+        ("Incremental RSS", analysis.incremental_rss_statistics),
+        ("Residual RSS", analysis.residual_rss_statistics),
+    ):
+        _append_report_statistics(lines, label, values, "MiB")
+
+    lines.extend(["", "D. BATCH DURATION (ms)"])
+    _append_report_statistics(
+        lines,
+        "Duration statistics",
+        analysis.duration_statistics,
+        "ms",
+    )
+    for label, value in (
+        ("P50", analysis.duration_percentiles.p50),
+        ("P95", analysis.duration_percentiles.p95),
+        ("P99", analysis.duration_percentiles.p99),
+    ):
+        _append_report_line(lines, label, f"{value:.2f} ms")
+    _append_report_line(
+        lines,
+        "Total active batch duration",
+        f"{result.total_batch_duration_ms:.2f} ms",
+    )
+
+    lines.extend(["", "E. THROUGHPUT (operations/second)"])
+    _append_report_statistics(
+        lines,
+        "Per-batch throughput",
+        analysis.throughput_statistics,
+        "ops/s",
+    )
+    _append_report_line(
+        lines,
+        "Aggregate active-batch throughput",
+        f"{analysis.active_batch_throughput:.2f} ops/s",
+    )
+
+    prediction = analysis.memory_prediction
+    lines.extend(["", "F. MEMORY PREDICTION (MiB)"])
+    for label, value in (
+        ("Expected memory per worker", prediction.expected_memory_per_worker_mib),
+        ("Expected batch memory", prediction.expected_batch_memory_mib),
+        ("Mean observed batch memory", prediction.mean_observed_batch_memory_mib),
+        (
+            "Mean observed memory per worker",
+            prediction.mean_observed_memory_per_worker_mib,
+        ),
+        ("Signed prediction error", prediction.signed_prediction_error_mib),
+        ("Absolute prediction error", prediction.absolute_prediction_error_mib),
+    ):
+        _append_report_line(lines, label, f"{value:.2f} MiB")
+    _append_report_line(
+        lines,
+        "Percentage prediction error",
+        f"{prediction.percentage_prediction_error:.4f}%",
+    )
+
+    growth = analysis.memory_growth
+    lines.extend(["", "G. MEMORY GROWTH (MiB)"])
+    for label, value in (
+        ("First batch baseline RSS", growth.first_batch_baseline_mib),
+        ("Last batch baseline RSS", growth.last_batch_baseline_mib),
+        ("Baseline RSS growth", growth.baseline_growth_mib),
+        ("First batch final RSS", growth.first_batch_final_mib),
+        ("Last batch final RSS", growth.last_batch_final_mib),
+        ("Final RSS growth", growth.final_rss_growth_mib),
+        ("Experiment residual RSS", growth.experiment_residual_mib),
+    ):
+        _append_report_line(lines, label, f"{value:.2f} MiB")
+
+    lines.extend(["", "H. MEMORY SAMPLING QUALITY"])
+    _append_report_line(
+        lines,
+        "Total memory samples",
+        str(analysis.total_memory_samples),
+    )
+    sampling = analysis.sampling_statistics
+    _append_report_line(
+        lines,
+        "Measured adjacent-sample intervals",
+        str(sampling.count if sampling is not None else 0),
+    )
+    if sampling is None:
+        _append_report_line(
+            lines,
+            "Interval statistics",
+            "Unavailable: insufficient adjacent samples.",
+        )
+    else:
+        _append_report_statistics(
+            lines,
+            "Adjacent-sample interval statistics",
+            sampling,
+            "ms",
+        )
+
+    if include_batch_details:
+        lines.extend(
+            [
+                "",
+                "I. BATCH DETAILS (one row per batch)",
+                (
+                    "Batch | Operations | Baseline MiB | Peak MiB | "
+                    "Incremental MiB | Final MiB | Residual MiB | "
+                    "Duration ms | Throughput ops/s | Samples"
+                ),
+            ]
+        )
+        for batch in result.batches:
+            lines.append(
+                f"{batch.batch_number:5d} | "
+                f"{batch.completed_operations:10d} | "
+                f"{batch.baseline_rss_bytes / mib:12.2f} | "
+                f"{batch.peak_rss_bytes / mib:8.2f} | "
+                f"{batch.incremental_rss_bytes / mib:15.2f} | "
+                f"{batch.final_rss_bytes / mib:9.2f} | "
+                f"{batch.residual_rss_bytes / mib:11.2f} | "
+                f"{batch.duration_ms:11.2f} | "
+                f"{batch.throughput_per_second:16.2f} | "
+                f"{len(batch.samples):7d}"
+            )
+
+    limitation_section = (
+        "J. INTERPRETATION LIMITATIONS"
+        if include_batch_details
+        else "I. INTERPRETATION LIMITATIONS"
+    )
+    lines.extend(
+        [
+            "",
+            limitation_section,
+            "  Process RSS is process-wide and may include unrelated activity.",
+            "  Sampled peak RSS can miss brief peaks between samples.",
+            "  Batch durations are not individual request latencies.",
+            "  Active-batch throughput excludes recovery intervals and is not",
+            "  end-to-end HTTP throughput.",
+            "  Short experiments cannot establish the absence of memory leaks.",
+            "  Results depend on workload and runtime environment.",
+            "  Small batch counts limit the reliability of percentiles.",
+            "  Matching counts do not prove result-analysis provenance.",
+            "",
+            "REPRODUCIBILITY METADATA",
+            (
+                "  Result models do not capture configured sampling/recovery "
+                "intervals, experiment timestamps, Argon2 parameters, OS, "
+                "or hardware. CLI integration should capture these explicitly; "
+                "this report does not infer them."
+            ),
+        ]
+    )
+    return "\n".join(lines)
+
+
+def print_concurrent_report(
+    result: ConcurrentBenchmarkResult,
+    analysis: ConcurrentBenchmarkAnalysis,
+    *,
+    include_batch_details: bool = False,
+) -> None:
+    """Print a concurrent report using its string formatter."""
+    print(
+        format_concurrent_report(
+            result,
+            analysis,
+            include_batch_details=include_batch_details,
+        )
+    )
+
+
+def format_memory_capacity_report(
+    estimate: MemoryCapacityEstimate,
+) -> str:
+    """Return a deterministic report for forward memory-capacity modeling."""
+    if not isinstance(estimate, MemoryCapacityEstimate):
+        raise TypeError(
+            "Estimate must be a MemoryCapacityEstimate."
+        )
+
+    lines = [
+        "MEMORY CAPACITY ESTIMATE",
+        "=" * 68,
+    ]
+    for label, value in (
+        ("Container memory", f"{estimate.container_memory_mib:.2f} MiB"),
+        ("Application baseline memory", f"{estimate.baseline_memory_mib:.2f} MiB"),
+        ("Reserve fraction", f"{estimate.reserve_fraction * 100:.2f}%"),
+        ("Reserved memory", f"{estimate.reserved_memory_mib:.2f} MiB"),
+        ("Memory per operation", f"{estimate.memory_per_operation_mib:.2f} MiB"),
+        (
+            "Available workload memory",
+            f"{estimate.available_workload_memory_mib:.2f} MiB",
+        ),
+        ("Maximum modeled concurrency", str(estimate.maximum_concurrent_operations)),
+        (
+            "Allocated workload memory",
+            f"{estimate.allocated_workload_memory_mib:.2f} MiB",
+        ),
+        (
+            "Remaining workload memory",
+            f"{estimate.remaining_workload_memory_mib:.2f} MiB",
+        ),
+        ("Total modeled memory", f"{estimate.total_modeled_memory_mib:.2f} MiB"),
+        (
+            "Baseline and reserve fit",
+            "Yes" if estimate.baseline_and_reserve_fit else "No",
+        ),
+    ):
+        _append_report_line(lines, label, value)
+
+    lines.extend(
+        [
+            "",
+            "INTERPRETATION",
+            "  Modeled concurrency is not a guaranteed safe production limit.",
+        ]
+    )
+    if not estimate.baseline_and_reserve_fit:
+        lines.extend(
+            [
+                "  WARNING: Baseline and reserve exceed container memory; "
+                "no workload capacity is available.",
+            ]
+        )
+    return "\n".join(lines)
+
+
+def print_memory_capacity_report(
+    estimate: MemoryCapacityEstimate,
+) -> None:
+    """Print a forward capacity report using its string formatter."""
+    print(format_memory_capacity_report(estimate))
+
+
+def format_memory_requirement_report(
+    estimate: MemoryRequirementEstimate,
+) -> str:
+    """Return a deterministic report for reverse memory-capacity modeling."""
+    if not isinstance(estimate, MemoryRequirementEstimate):
+        raise TypeError(
+            "Estimate must be a MemoryRequirementEstimate."
+        )
+
+    lines = [
+        "MEMORY REQUIREMENT ESTIMATE",
+        "=" * 68,
+    ]
+    for label, value in (
+        (
+            "Desired concurrent operations",
+            str(estimate.desired_concurrent_operations),
+        ),
+        ("Application baseline memory", f"{estimate.baseline_memory_mib:.2f} MiB"),
+        ("Memory per operation", f"{estimate.memory_per_operation_mib:.2f} MiB"),
+        ("Reserve fraction", f"{estimate.reserve_fraction * 100:.2f}%"),
+        ("Workload memory", f"{estimate.workload_memory_mib:.2f} MiB"),
+        (
+            "Minimum unrounded memory",
+            f"{estimate.minimum_unrounded_memory_mib:.2f} MiB",
+        ),
+        (
+            "Required container memory",
+            f"{estimate.required_container_memory_mib} MiB "
+            "(modeled minimum, rounded up to whole MiB)",
+        ),
+        ("Reserved memory", f"{estimate.reserved_memory_mib:.2f} MiB"),
+        (
+            "Remaining workload memory",
+            f"{estimate.remaining_workload_memory_mib:.2f} MiB",
+        ),
+    ):
+        _append_report_line(lines, label, value)
+
+    lines.extend(
+        [
+            "",
+            "INTERPRETATION",
+            "  This modeled minimum is not a guaranteed ECS task size.",
+            "  Deployment sizing may require additional rounding and allocation.",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def print_memory_requirement_report(
+    estimate: MemoryRequirementEstimate,
+) -> None:
+    """Print a reverse requirement report using its string formatter."""
+    print(format_memory_requirement_report(estimate))
+
+
 # ================================================================
 # LAYER 5: PASSWORD SECURITY WORKLOADS
 # ================================================================

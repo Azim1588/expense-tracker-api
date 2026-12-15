@@ -33,6 +33,12 @@ from benchmarks.benchmark_password_memory import (
     create_password_verification_workload,
     BENCHMARK_PASSWORD,
     print_sequential_report,
+    format_concurrent_report,
+    print_concurrent_report,
+    format_memory_capacity_report,
+    print_memory_capacity_report,
+    format_memory_requirement_report,
+    print_memory_requirement_report,
 )
 
 
@@ -4049,3 +4055,314 @@ def test_capacity_calculations_do_not_mutate_inputs():
     )
 
     assert values == original_values
+
+
+# ============================================================
+# Concurrent and capacity reporting tests
+# ============================================================
+
+
+def test_concurrent_report_is_deterministic_and_contains_analysis(
+    concurrent_analysis_result,
+    capsys,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    report = format_concurrent_report(
+        concurrent_analysis_result,
+        analysis,
+    )
+
+    assert format_concurrent_report(
+        concurrent_analysis_result,
+        analysis,
+    ) == report
+    assert "CONCURRENT PASSWORD MEMORY BENCHMARK REPORT" in report
+    assert "Synthetic analysis" in report
+    assert "Completed batches" in report
+    assert "Completed operations" in report
+    assert "Maximum observed RSS" in report
+    assert "Baseline RSS:" in report
+    assert "P50" in report and "P95" in report and "P99" in report
+    assert "200.00 ms" in next(
+        line for line in report.splitlines()
+        if line.strip().startswith("P50")
+    )
+    assert "Aggregate active-batch throughput" in report
+    assert "Percentage prediction error" in report
+    assert (
+        f"{analysis.memory_prediction.percentage_prediction_error:.4f}%"
+        in report
+    )
+    assert "Baseline RSS growth" in report
+    assert "Measured adjacent-sample intervals" in report
+    assert "ms" in report and "MiB" in report and "ops/s" in report
+    assert "Matching counts do not prove result-analysis provenance." in report
+    assert "configured sampling/recovery intervals" in report
+    assert "Argon2 parameters" in report
+    assert "OS, or hardware" in report
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "changed_analysis, message",
+    [
+        ("batch_count", "batch counts"),
+        ("total_operations", "operation counts"),
+    ],
+)
+def test_concurrent_report_rejects_mismatched_analysis_counts(
+    concurrent_analysis_result,
+    changed_analysis,
+    message,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+    mismatched_analysis = replace(
+        analysis,
+        **{
+            changed_analysis: getattr(analysis, changed_analysis) + 1,
+        },
+    )
+
+    with pytest.raises(ValueError, match=message):
+        format_concurrent_report(
+            concurrent_analysis_result,
+            mismatched_analysis,
+        )
+
+
+def test_concurrent_report_can_include_ordered_batch_details(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    without_details = format_concurrent_report(
+        concurrent_analysis_result,
+        analysis,
+    )
+    with_details = format_concurrent_report(
+        concurrent_analysis_result,
+        analysis,
+        include_batch_details=True,
+    )
+
+    assert "BATCH DETAILS" not in without_details
+    assert "BATCH DETAILS (one row per batch)" in with_details
+    batch_section = with_details.split(
+        "I. BATCH DETAILS (one row per batch)\n",
+        maxsplit=1,
+    )[1].split("\nJ. INTERPRETATION LIMITATIONS", maxsplit=1)[0]
+    batch_rows = [
+        line
+        for line in batch_section.splitlines()
+        if line[:5].strip().isdigit()
+    ]
+    assert [int(line.split("|", maxsplit=1)[0]) for line in batch_rows] == [
+        1,
+        2,
+        3,
+    ]
+    assert all("ops/s" not in row for row in batch_rows)
+    assert "Throughput ops/s" in batch_section
+    assert "Samples" in batch_section
+
+
+def test_concurrent_report_handles_negative_memory_changes():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(1, 100, 120, 100),
+            make_analysis_batch(2, 100, 105, 98),
+        ],
+        baseline_mib=100,
+        final_mib=90,
+    )
+    report = format_concurrent_report(
+        result,
+        analyze_concurrent_result(result),
+    )
+
+    assert "Baseline RSS growth" in report
+    assert "-15.00 MiB" in next(
+        line for line in report.splitlines()
+        if "Baseline RSS growth" in line
+    )
+    assert "-2.00 MiB" in next(
+        line for line in report.splitlines()
+        if "Final RSS growth" in line
+    )
+    assert "-10.00 MiB" in next(
+        line for line in report.splitlines()
+        if "Experiment residual RSS" in line
+    )
+
+
+def test_concurrent_report_explains_unavailable_sampling_statistics():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                101,
+                sample_points=((10, 110),),
+            ),
+        ],
+    )
+    analysis = analyze_concurrent_result(result)
+
+    assert analysis.sampling_statistics is None
+    report = format_concurrent_report(result, analysis)
+
+    assert "Measured adjacent-sample intervals" in report
+    assert "Interval statistics" in report
+    assert "Unavailable: insufficient adjacent samples." in report
+
+
+def test_capacity_report_flags_infeasible_configuration():
+    estimate = calculate_memory_capacity(
+        container_memory_mib=100,
+        baseline_memory_mib=90,
+        reserve_fraction=0.25,
+    )
+    report = format_memory_capacity_report(estimate)
+
+    assert "MEMORY CAPACITY ESTIMATE" in report
+    assert "Container memory" in report and "100.00 MiB" in report
+    assert "Reserve fraction" in report and "25.00%" in report
+    assert "Maximum modeled concurrency" in report
+    assert "0" in report
+    assert "Baseline and reserve fit" in report and "No" in report
+    assert "WARNING: Baseline and reserve exceed container memory" in report
+    assert "not a guaranteed safe production limit" in report
+
+
+def test_capacity_report_without_warning_for_feasible_configuration():
+    estimate = calculate_memory_capacity(
+        container_memory_mib=512,
+        baseline_memory_mib=150,
+    )
+
+    report = format_memory_capacity_report(estimate)
+
+    assert "Baseline and reserve fit" in report and "Yes" in report
+    assert "WARNING:" not in report
+    assert "Maximum modeled concurrency" in report
+
+
+def test_memory_requirement_report_calls_out_rounded_modeled_minimum():
+    estimate = estimate_required_memory(
+        desired_concurrent_operations=1,
+        baseline_memory_mib=150,
+        memory_per_operation_mib=65,
+        reserve_fraction=0.25,
+    )
+
+    report = format_memory_requirement_report(estimate)
+
+    assert "MEMORY REQUIREMENT ESTIMATE" in report
+    assert "Minimum unrounded memory" in report
+    assert (
+        f"{estimate.required_container_memory_mib} MiB "
+        "(modeled minimum, rounded up to whole MiB)"
+    ) in report
+    assert "not a guaranteed ECS task size" in report
+    assert "additional rounding and allocation" in report
+
+
+def test_memory_requirement_report_supports_zero_capacity():
+    estimate = estimate_required_memory(
+        desired_concurrent_operations=0,
+        baseline_memory_mib=0,
+    )
+
+    report = format_memory_requirement_report(estimate)
+
+    assert "Desired concurrent operations" in report
+    assert "Required container memory" in report
+    assert "0 MiB (modeled minimum, rounded up to whole MiB)" in report
+    assert "0.00 MiB" in report
+
+
+@pytest.mark.parametrize(
+    "printer, formatter, arguments",
+    [
+        (
+            print_concurrent_report,
+            "format_concurrent_report",
+            "concurrent",
+        ),
+        (
+            print_memory_capacity_report,
+            "format_memory_capacity_report",
+            "forward",
+        ),
+        (
+            print_memory_requirement_report,
+            "format_memory_requirement_report",
+            "reverse",
+        ),
+    ],
+)
+def test_print_reporters_delegate_to_formatters(
+    monkeypatch,
+    capsys,
+    concurrent_analysis_result,
+    printer,
+    formatter,
+    arguments,
+):
+    if arguments == "concurrent":
+        analysis = analyze_concurrent_result(concurrent_analysis_result)
+        call_arguments = (concurrent_analysis_result, analysis)
+    elif arguments == "forward":
+        call_arguments = (calculate_memory_capacity(512, 150),)
+    else:
+        call_arguments = (estimate_required_memory(1, 150),)
+
+    calls = []
+
+    def fake_formatter(*args, **kwargs):
+        calls.append((args, kwargs))
+        return "formatted report"
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        formatter,
+        fake_formatter,
+    )
+
+    printer(*call_arguments)
+
+    expected_kwargs = (
+        {"include_batch_details": False}
+        if arguments == "concurrent"
+        else {}
+    )
+    assert calls == [(call_arguments, expected_kwargs)]
+    assert capsys.readouterr().out == "formatted report\n"
+
+
+def test_report_formatters_do_not_run_workloads_or_read_process_resources(
+    monkeypatch,
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail(
+            "A reporting function attempted runtime work: "
+            f"{args!r} {kwargs!r}"
+        )
+
+    monkeypatch.setattr(memory_benchmark, "hash_password", unexpected_call)
+    monkeypatch.setattr(memory_benchmark, "verify_password", unexpected_call)
+    monkeypatch.setattr(memory_benchmark.psutil, "Process", unexpected_call)
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        unexpected_call,
+    )
+
+    format_concurrent_report(concurrent_analysis_result, analysis)
+    format_memory_capacity_report(calculate_memory_capacity(512, 150))
+    format_memory_requirement_report(estimate_required_memory(1, 150))
