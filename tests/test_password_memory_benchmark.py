@@ -16,6 +16,7 @@ from benchmarks.benchmark_password_memory import (
     ConcurrentBenchmarkResult,
     run_sequential_workload,
     run_concurrent_workload,
+    run_sustained_workload,
     calculate_measurement_statistics,
     analyze_sequential_result,
     password_hashing_workload,
@@ -2116,3 +2117,643 @@ def test_concurrent_workload_propagates_memory_sampling_failure(
 
     assert isinstance(error.value.__cause__, OSError)
     assert operations == []
+
+
+# ============================================================
+# Sustained workload test doubles and tests
+# ============================================================
+
+
+def configure_sustained_doubles(
+    monkeypatch,
+    *,
+    available_mib=(4096,),
+    rss_values=(100,),
+    barrier_failures=(),
+    monitor_start_failures=(),
+    monitor_stop_failures=(),
+    fail_submit_at=None,
+    fail_shutdown=False,
+):
+    state = {
+        "available_checks": [],
+        "barriers": [],
+        "executors": [],
+        "monitors": [],
+        "process_ids": [],
+    }
+
+    class FakeProcess:
+        def __init__(self):
+            self.rss_index = 0
+
+        def memory_info(self):
+            index = min(self.rss_index, len(rss_values) - 1)
+            self.rss_index += 1
+            return SimpleNamespace(rss=rss_values[index])
+
+    class FakeBarrier:
+        def __init__(self, parties, timeout=None):
+            self.parties = parties
+            self.timeout = timeout
+            self.aborted = False
+            self.index = len(state["barriers"]) + 1
+            state["barriers"].append(self)
+
+        def wait(self):
+            if self.index in barrier_failures:
+                raise threading.BrokenBarrierError(
+                    "Simulated sustained barrier failure"
+                )
+
+        def abort(self):
+            self.aborted = True
+
+    class FakeMonitor:
+        def __init__(self, interval_seconds):
+            self.interval_seconds = interval_seconds
+            self.index = len(state["monitors"]) + 1
+            self.started = False
+            self.stopped = False
+            self._samples = (
+                MemorySample(
+                    timestamp_ns=self.index,
+                    rss_bytes=100 + self.index,
+                ),
+            )
+            state["monitors"].append(self)
+
+        def start(self):
+            self.started = True
+            if self.index in monitor_start_failures:
+                raise OSError("Simulated sustained monitor startup failure")
+
+        def stop(self):
+            self.stopped = True
+            if self.index in monitor_stop_failures:
+                raise OSError("Simulated sustained monitor stop failure")
+
+        @property
+        def samples(self):
+            return self._samples
+
+    class FakeFuture:
+        def __init__(self, operation=None):
+            self.error = None
+            self.value = None
+            if operation is not None:
+                try:
+                    self.value = operation()
+                except BaseException as exc:
+                    self.error = exc
+
+        def result(self):
+            if self.error is not None:
+                raise self.error
+            return self.value
+
+    class FakeExecutor:
+        def __init__(self, max_workers):
+            self.max_workers = max_workers
+            self.submit_count = 0
+            self.shutdown_called = False
+            state["executors"].append(self)
+
+        def submit(self, operation):
+            self.submit_count += 1
+            if self.submit_count == fail_submit_at:
+                raise RuntimeError("Simulated sustained submission failure")
+            return FakeFuture(operation)
+
+        def shutdown(self, wait=True):
+            self.shutdown_called = True
+            self.shutdown_wait = wait
+            if fail_shutdown:
+                raise OSError("Simulated sustained executor shutdown failure")
+
+    available_values = tuple(available_mib)
+    available_index = 0
+
+    def fake_virtual_memory():
+        nonlocal available_index
+        index = min(available_index, len(available_values) - 1)
+        available_index += 1
+        available = available_values[index]
+        state["available_checks"].append(available)
+        return SimpleNamespace(available=available * 1024**2)
+
+    def fake_process(pid):
+        state["process_ids"].append(pid)
+        return FakeProcess()
+
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "virtual_memory",
+        fake_virtual_memory,
+    )
+    monkeypatch.setattr(
+        memory_benchmark.psutil,
+        "Process",
+        fake_process,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        FakeExecutor,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "MemoryMonitor",
+        FakeMonitor,
+    )
+    monkeypatch.setattr(
+        memory_benchmark.threading,
+        "Barrier",
+        FakeBarrier,
+    )
+
+    return state
+
+
+@pytest.mark.parametrize(
+    "batches",
+    [0, -1],
+)
+def test_sustained_workload_rejects_nonpositive_batches_before_resources(
+    monkeypatch,
+    batches,
+):
+    state = configure_sustained_doubles(monkeypatch)
+
+    with pytest.raises(ValueError, match="Batch count must be greater"):
+        run_sustained_workload(
+            "Invalid batches",
+            lambda: None,
+            workers=1,
+            batches=batches,
+        )
+
+    assert state["available_checks"] == []
+    assert state["executors"] == []
+    assert state["monitors"] == []
+
+
+@pytest.mark.parametrize(
+    "batches",
+    [True, False, 1.5, "2", None],
+)
+def test_sustained_workload_rejects_noninteger_batches(
+    monkeypatch,
+    batches,
+):
+    state = configure_sustained_doubles(monkeypatch)
+
+    with pytest.raises(TypeError, match="Batch count must be an integer"):
+        run_sustained_workload(
+            "Invalid batches",
+            lambda: None,
+            workers=1,
+            batches=batches,
+        )
+
+    assert state["available_checks"] == []
+    assert state["executors"] == []
+
+
+@pytest.mark.parametrize(
+    "recovery_seconds, exception",
+    [
+        (-0.1, ValueError),
+        (float("nan"), ValueError),
+        (float("inf"), ValueError),
+        (True, TypeError),
+    ],
+)
+def test_sustained_workload_rejects_invalid_recovery_duration(
+    monkeypatch,
+    recovery_seconds,
+    exception,
+):
+    state = configure_sustained_doubles(monkeypatch)
+
+    with pytest.raises(exception, match="Recovery duration"):
+        run_sustained_workload(
+            "Invalid recovery",
+            lambda: None,
+            workers=1,
+            batches=1,
+            recovery_seconds=recovery_seconds,
+        )
+
+    assert state["available_checks"] == []
+    assert state["executors"] == []
+
+
+def test_sustained_workload_reuses_one_executor_and_measures_each_batch(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        rss_values=(100, 110, 120, 130, 140, 150, 160, 170),
+    )
+    sleeps = []
+    operations = []
+    monkeypatch.setattr(
+        memory_benchmark.time,
+        "sleep",
+        sleeps.append,
+    )
+
+    result = run_sustained_workload(
+        workload_name="Three batches",
+        operation=lambda: operations.append("completed"),
+        workers=2,
+        batches=3,
+        recovery_seconds=0.25,
+    )
+
+    assert isinstance(result, ConcurrentBenchmarkResult)
+    assert result.workload_name == "Three batches"
+    assert result.workers == 2
+    assert result.batch_count == 3
+    assert result.total_operations == 6
+    assert [batch.batch_number for batch in result.batches] == [1, 2, 3]
+    assert [batch.completed_operations for batch in result.batches] == [2] * 3
+    assert [batch.baseline_rss_bytes for batch in result.batches] == [
+        110,
+        130,
+        150,
+    ]
+    assert [batch.final_rss_bytes for batch in result.batches] == [
+        120,
+        140,
+        160,
+    ]
+    assert result.baseline_rss_bytes == 100
+    assert result.final_rss_bytes == 170
+    assert all(
+        batch.started_at_ns <= batch.finished_at_ns
+        for batch in result.batches
+    )
+    assert all(
+        isinstance(sample, MemorySample)
+        for batch in result.batches
+        for sample in batch.samples
+    )
+    assert operations == ["completed"] * 6
+    assert len(state["executors"]) == 1
+    executor = state["executors"][0]
+    assert executor.max_workers == 2
+    assert executor.submit_count == 6
+    assert executor.shutdown_called is True
+    assert executor.shutdown_wait is True
+    assert len(state["monitors"]) == 3
+    assert all(monitor.started and monitor.stopped for monitor in state["monitors"])
+    assert len(state["barriers"]) == 3
+    assert all(barrier.parties == 2 for barrier in state["barriers"])
+    assert sleeps == [0.25, 0.25]
+    assert len(state["available_checks"]) == 4
+    assert result.total_batch_duration_ms == sum(
+        batch.duration_ms for batch in result.batches
+    )
+
+
+def test_sustained_workload_synchronizes_workers_across_batches(
+    monkeypatch,
+):
+    real_executor = memory_benchmark.ThreadPoolExecutor
+    real_barrier = threading.Barrier
+    state = configure_sustained_doubles(monkeypatch)
+    thread_ids = []
+    thread_ids_lock = threading.Lock()
+    operation_barrier = real_barrier(2, timeout=2)
+
+    class TrackingExecutor:
+        def __init__(self, max_workers):
+            self.executor = real_executor(max_workers=max_workers)
+            self.max_workers = max_workers
+            self.submit_count = 0
+            self.shutdown_called = False
+            state["executors"].append(self)
+
+        def submit(self, operation):
+            self.submit_count += 1
+            return self.executor.submit(operation)
+
+        def shutdown(self, wait=True):
+            self.shutdown_called = True
+            self.executor.shutdown(wait=wait)
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "ThreadPoolExecutor",
+        TrackingExecutor,
+    )
+
+    def operation():
+        operation_barrier.wait()
+        with thread_ids_lock:
+            thread_ids.append(threading.get_ident())
+
+    result = run_sustained_workload(
+        "Synchronized sustained batches",
+        operation,
+        workers=2,
+        batches=2,
+        recovery_seconds=0,
+    )
+
+    assert result.total_operations == 4
+    assert len(thread_ids) == 4
+    assert len(set(thread_ids)) == 2
+    assert len(state["executors"]) == 1
+    assert state["executors"][0].submit_count == 4
+    assert state["executors"][0].shutdown_called is True
+    assert len(state["barriers"]) == 2
+
+
+def test_sustained_workload_supports_one_batch_and_zero_recovery(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch)
+    sleeps = []
+    monkeypatch.setattr(
+        memory_benchmark.time,
+        "sleep",
+        sleeps.append,
+    )
+
+    result = run_sustained_workload(
+        workload_name="Single sustained batch",
+        operation=lambda: None,
+        workers=1,
+        batches=1,
+        recovery_seconds=0,
+    )
+
+    assert result.batch_count == 1
+    assert result.total_operations == 1
+    assert sleeps == []
+    assert len(state["executors"]) == 1
+    assert len(state["monitors"]) == 1
+    assert len(state["barriers"]) == 1
+
+
+def test_sustained_workload_invocations_use_independent_resources(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch)
+
+    first = run_sustained_workload("First", lambda: None, 1, 1)
+    second = run_sustained_workload("Second", lambda: None, 1, 1)
+
+    assert first is not second
+    assert first.batches[0] is not second.batches[0]
+    assert first.workload_name == "First"
+    assert second.workload_name == "Second"
+    assert len(state["executors"]) == 2
+    assert all(executor.shutdown_called for executor in state["executors"])
+
+
+def test_sustained_workload_rejects_initially_insufficient_memory(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        available_mib=(641,),
+    )
+
+    with pytest.raises(ValueError, match="Insufficient available system memory"):
+        run_sustained_workload(
+            "Insufficient memory",
+            lambda: None,
+            workers=2,
+            batches=2,
+        )
+
+    assert state["available_checks"] == [641]
+    assert state["executors"] == []
+    assert state["monitors"] == []
+
+
+def test_sustained_workload_rechecks_memory_before_each_batch(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        available_mib=(800, 800, 641),
+    )
+    operations = []
+
+    with pytest.raises(ValueError, match="Insufficient available system memory"):
+        run_sustained_workload(
+            "Memory falls between batches",
+            lambda: operations.append("called"),
+            workers=2,
+            batches=3,
+        )
+
+    assert operations == ["called", "called"]
+    assert state["available_checks"] == [800, 800, 641]
+    assert len(state["monitors"]) == 1
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+    assert len(state["barriers"]) == 1
+
+
+@pytest.mark.parametrize(
+    "failure_at, expected_monitors, expected_sleeps",
+    [
+        (1, 1, 0),
+        (2, 2, 1),
+    ],
+)
+def test_sustained_workload_propagates_worker_failure_and_cleans_up(
+    monkeypatch,
+    failure_at,
+    expected_monitors,
+    expected_sleeps,
+):
+    state = configure_sustained_doubles(monkeypatch)
+    calls = []
+    sleeps = []
+    monkeypatch.setattr(
+        memory_benchmark.time,
+        "sleep",
+        sleeps.append,
+    )
+
+    def operation():
+        calls.append(None)
+        if len(calls) == failure_at:
+            raise RuntimeError("Sustained worker failed")
+
+    with pytest.raises(RuntimeError, match="Sustained worker failed"):
+        run_sustained_workload(
+            "Worker failure",
+            operation,
+            workers=1,
+            batches=3,
+        )
+
+    assert len(calls) == failure_at
+    assert len(state["monitors"]) == expected_monitors
+    assert all(monitor.stopped for monitor in state["monitors"])
+    assert state["executors"][0].shutdown_called is True
+    assert len(sleeps) == expected_sleeps
+
+
+def test_sustained_workload_cleans_up_after_monitor_start_failure(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        monitor_start_failures=(1,),
+    )
+
+    with pytest.raises(OSError, match="monitor startup failure"):
+        run_sustained_workload(
+            "Monitor startup failure",
+            lambda: None,
+            workers=1,
+            batches=2,
+        )
+
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+    assert state["barriers"][0].aborted is False
+
+
+def test_sustained_workload_aborts_failed_barrier_and_stops_monitor(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        barrier_failures=(1,),
+    )
+    operations = []
+
+    with pytest.raises(RuntimeError, match="barrier was broken or timed out"):
+        run_sustained_workload(
+            "Barrier failure",
+            lambda: operations.append("called"),
+            workers=1,
+            batches=1,
+        )
+
+    assert operations == []
+    assert state["barriers"][0].aborted is True
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_workload_cleans_up_after_partial_submission_failure(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        fail_submit_at=2,
+    )
+
+    with pytest.raises(RuntimeError, match="sustained submission failure"):
+        run_sustained_workload(
+            "Submission failure",
+            lambda: None,
+            workers=2,
+            batches=2,
+        )
+
+    assert state["executors"][0].submit_count == 2
+    assert state["barriers"][0].aborted is True
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_workload_propagates_later_monitor_failure(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        monitor_stop_failures=(2,),
+    )
+    operations = []
+
+    with pytest.raises(OSError, match="monitor stop failure"):
+        run_sustained_workload(
+            "Later monitor failure",
+            lambda: operations.append("called"),
+            workers=1,
+            batches=3,
+        )
+
+    assert operations == ["called", "called"]
+    assert len(state["monitors"]) == 2
+    assert all(monitor.stopped for monitor in state["monitors"])
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_workload_cleans_up_when_recovery_is_interrupted(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(monkeypatch)
+    operations = []
+    recovery_intervals = []
+
+    def interrupt_recovery(seconds):
+        recovery_intervals.append(seconds)
+        raise KeyboardInterrupt("Recovery interrupted")
+
+    monkeypatch.setattr(
+        memory_benchmark.time,
+        "sleep",
+        interrupt_recovery,
+    )
+
+    with pytest.raises(KeyboardInterrupt, match="Recovery interrupted"):
+        run_sustained_workload(
+            "Interrupted recovery",
+            lambda: operations.append("called"),
+            workers=1,
+            batches=2,
+        )
+
+    assert operations == ["called"]
+    assert recovery_intervals == [0.5]
+    assert state["monitors"][0].stopped is True
+    assert len(state["monitors"]) == 1
+    assert state["executors"][0].shutdown_called is True
+
+
+def test_sustained_workload_preserves_execution_error_during_cleanup(
+    monkeypatch,
+):
+    state = configure_sustained_doubles(
+        monkeypatch,
+        monitor_stop_failures=(1,),
+        fail_shutdown=True,
+    )
+
+    def fail_operation():
+        raise ValueError("Primary sustained execution error")
+
+    with pytest.raises(
+        ValueError,
+        match="Primary sustained execution error",
+    ) as error:
+        run_sustained_workload(
+            "Cleanup failures",
+            fail_operation,
+            workers=1,
+            batches=1,
+        )
+
+    assert any(
+        "Simulated sustained monitor stop failure" in note
+        for note in error.value.__notes__
+    )
+    assert any(
+        "Simulated sustained executor shutdown failure" in note
+        for note in error.value.__notes__
+    )
+    assert state["monitors"][0].stopped is True
+    assert state["executors"][0].shutdown_called is True

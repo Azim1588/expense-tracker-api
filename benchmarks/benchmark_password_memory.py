@@ -456,7 +456,7 @@ class ConcurrentBenchmarkResult:
 
     @property
     def total_batch_duration_ms(self) -> float:
-        """Return combined batch execution duration."""
+        """Return batch durations, excluding recovery and experiment overhead."""
 
         return sum(
             batch.duration_ms
@@ -487,23 +487,14 @@ def _validate_concurrent_number(
         )
 
 
-def run_concurrent_workload(
-    workload_name: str,
+def _validate_concurrent_configuration(
     operation: Callable[[], object],
     workers: int,
-    interval_seconds: float = 0.001,
-    *,
-    barrier_timeout_seconds: float = 10.0,
-    estimated_memory_per_worker_mib: float = 65.0,
-    minimum_available_memory_mib: float = 512.0,
-) -> ConcurrentBenchmarkResult:
-    """Execute one synchronized batch and measure process RSS.
-
-    The available-memory check is an advisory estimate and cannot guarantee
-    protection from out-of-memory conditions or container-specific limits.
-    The barrier timeout bounds synchronization waiting, not workload duration.
-    """
-
+    interval_seconds: float,
+    barrier_timeout_seconds: float,
+    estimated_memory_per_worker_mib: float,
+    minimum_available_memory_mib: float,
+) -> None:
     if type(workers) is not int:
         raise TypeError("Worker count must be an integer.")
 
@@ -531,6 +522,12 @@ def run_concurrent_workload(
         allow_zero=True,
     )
 
+
+def _check_concurrent_memory_safety(
+    workers: int,
+    estimated_memory_per_worker_mib: float,
+    minimum_available_memory_mib: float,
+) -> None:
     available_memory_mib = (
         psutil.virtual_memory().available
         / BYTES_PER_MIB
@@ -552,6 +549,52 @@ def run_concurrent_workload(
             f"required reserve={minimum_available_memory_mib:.2f} MiB, "
             f"total required={required_available_mib:.2f} MiB."
         )
+
+
+def _abort_concurrent_barrier(
+    barrier: threading.Barrier,
+    execution_error: BaseException,
+) -> None:
+    try:
+        barrier.abort()
+    except BaseException as cleanup_error:
+        execution_error.add_note(
+            "Barrier cleanup also failed: "
+            f"{cleanup_error!r}"
+        )
+
+
+def run_concurrent_workload(
+    workload_name: str,
+    operation: Callable[[], object],
+    workers: int,
+    interval_seconds: float = 0.001,
+    *,
+    barrier_timeout_seconds: float = 10.0,
+    estimated_memory_per_worker_mib: float = 65.0,
+    minimum_available_memory_mib: float = 512.0,
+) -> ConcurrentBenchmarkResult:
+    """Execute one synchronized batch and measure process RSS.
+
+    The available-memory check is an advisory estimate and cannot guarantee
+    protection from out-of-memory conditions or container-specific limits.
+    The barrier timeout bounds synchronization waiting, not workload duration.
+    """
+
+    _validate_concurrent_configuration(
+        operation,
+        workers,
+        interval_seconds,
+        barrier_timeout_seconds,
+        estimated_memory_per_worker_mib,
+        minimum_available_memory_mib,
+    )
+
+    _check_concurrent_memory_safety(
+        workers,
+        estimated_memory_per_worker_mib,
+        minimum_available_memory_mib,
+    )
 
     process = psutil.Process(os.getpid())
     baseline_rss = process.memory_info().rss
@@ -658,6 +701,196 @@ def run_concurrent_workload(
         baseline_rss_bytes=baseline_rss,
         final_rss_bytes=final_rss,
         batches=(batch,),
+    )
+
+
+def run_sustained_workload(
+    workload_name: str,
+    operation: Callable[[], object],
+    workers: int,
+    batches: int,
+    recovery_seconds: float = 0.5,
+    interval_seconds: float = 0.001,
+    *,
+    barrier_timeout_seconds: float = 10.0,
+    estimated_memory_per_worker_mib: float = 65.0,
+    minimum_available_memory_mib: float = 512.0,
+) -> ConcurrentBenchmarkResult:
+    """Execute measured batches on one persistent executor.
+
+    Batch durations exclude recovery intervals, so
+    ``total_batch_duration_ms`` is not the experiment's wall-clock duration.
+    Available-memory checks are advisory and cannot guarantee protection
+    against out-of-memory conditions or container-specific limits.
+    """
+
+    _validate_concurrent_configuration(
+        operation,
+        workers,
+        interval_seconds,
+        barrier_timeout_seconds,
+        estimated_memory_per_worker_mib,
+        minimum_available_memory_mib,
+    )
+
+    if type(batches) is not int:
+        raise TypeError("Batch count must be an integer.")
+
+    if batches <= 0:
+        raise ValueError("Batch count must be greater than zero.")
+
+    _validate_concurrent_number(
+        recovery_seconds,
+        "Recovery duration",
+        allow_zero=True,
+    )
+
+    _check_concurrent_memory_safety(
+        workers,
+        estimated_memory_per_worker_mib,
+        minimum_available_memory_mib,
+    )
+
+    process = psutil.Process(os.getpid())
+    experiment_baseline = process.memory_info().rss
+    batch_measurements: list[ConcurrentBatchMeasurement] = []
+    executor = ThreadPoolExecutor(max_workers=workers)
+    execution_error: BaseException | None = None
+
+    try:
+        for batch_number in range(1, batches + 1):
+            _check_concurrent_memory_safety(
+                workers,
+                estimated_memory_per_worker_mib,
+                minimum_available_memory_mib,
+            )
+
+            batch_baseline = process.memory_info().rss
+            monitor = MemoryMonitor(
+                interval_seconds=interval_seconds,
+            )
+            execution_error = None
+
+            try:
+                barrier = threading.Barrier(
+                    workers,
+                    timeout=barrier_timeout_seconds,
+                )
+
+                def synchronized_operation() -> object:
+                    try:
+                        barrier.wait()
+                    except threading.BrokenBarrierError as exc:
+                        raise RuntimeError(
+                            "Concurrent workload synchronization failed: "
+                            "barrier was broken or timed out."
+                        ) from exc
+
+                    return operation()
+
+                monitor.start()
+                started_at_ns = time.perf_counter_ns()
+                futures = []
+
+                try:
+                    for _ in range(workers):
+                        futures.append(
+                            executor.submit(synchronized_operation)
+                        )
+                except BaseException as submission_error:
+                    _abort_concurrent_barrier(
+                        barrier,
+                        submission_error,
+                    )
+
+                    for future in futures:
+                        try:
+                            future.result()
+                        except BaseException as worker_error:
+                            submission_error.add_note(
+                                "A submitted worker also failed while the "
+                                f"barrier was aborted: {worker_error!r}"
+                            )
+
+                    raise
+
+                try:
+                    worker_errors: list[Exception] = []
+
+                    for future in futures:
+                        try:
+                            future.result()
+                        except Exception as exc:
+                            worker_errors.append(exc)
+
+                    if worker_errors:
+                        first_error = worker_errors[0]
+                        for worker_error in worker_errors[1:]:
+                            first_error.add_note(
+                                "Another concurrent worker also failed: "
+                                f"{worker_error!r}"
+                            )
+                        raise first_error
+                except BaseException as batch_error:
+                    _abort_concurrent_barrier(
+                        barrier,
+                        batch_error,
+                    )
+                    raise
+
+                finished_at_ns = time.perf_counter_ns()
+            except BaseException as exc:
+                execution_error = exc
+                raise
+            finally:
+                try:
+                    monitor.stop()
+                except BaseException as cleanup_error:
+                    if execution_error is None:
+                        raise
+
+                    execution_error.add_note(
+                        "Memory monitor cleanup also failed: "
+                        f"{cleanup_error!r}"
+                    )
+
+            batch_final_rss = process.memory_info().rss
+            batch_measurements.append(
+                ConcurrentBatchMeasurement(
+                    batch_number=batch_number,
+                    completed_operations=workers,
+                    started_at_ns=started_at_ns,
+                    finished_at_ns=finished_at_ns,
+                    baseline_rss_bytes=batch_baseline,
+                    final_rss_bytes=batch_final_rss,
+                    samples=monitor.samples,
+                )
+            )
+
+            if batch_number < batches and recovery_seconds > 0:
+                time.sleep(recovery_seconds)
+    except BaseException as exc:
+        execution_error = exc
+        raise
+    finally:
+        try:
+            executor.shutdown(wait=True)
+        except BaseException as cleanup_error:
+            if execution_error is None:
+                raise
+
+            execution_error.add_note(
+                "Thread pool cleanup also failed: "
+                f"{cleanup_error!r}"
+            )
+
+    experiment_final = process.memory_info().rss
+    return ConcurrentBenchmarkResult(
+        workload_name=workload_name,
+        workers=workers,
+        baseline_rss_bytes=experiment_baseline,
+        final_rss_bytes=experiment_final,
+        batches=tuple(batch_measurements),
     )
 
 
