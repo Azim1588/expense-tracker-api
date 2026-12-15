@@ -9,6 +9,7 @@ import time
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 
 import psutil
 from security import (
@@ -1006,6 +1007,68 @@ class ConcurrentBenchmarkAnalysis:
     memory_growth: MemoryGrowthAnalysis
 
 
+@dataclass(frozen=True, slots=True)
+class MemoryCapacityEstimate:
+    """Model forward workload capacity for a memory limit.
+
+    Attributes:
+        container_memory_mib: Total container memory, in MiB.
+        baseline_memory_mib: Application baseline memory, in MiB.
+        reserve_fraction: Unitless fraction of container memory reserved.
+        reserved_memory_mib: Reserved memory, in MiB.
+        memory_per_operation_mib: Modeled memory per operation, in MiB.
+        available_workload_memory_mib: Budget available for operations, in MiB.
+        maximum_concurrent_operations: Maximum whole operations in that budget.
+        allocated_workload_memory_mib: Memory allocated to those operations, in MiB.
+        remaining_workload_memory_mib: Unallocated workload budget, in MiB.
+        total_modeled_memory_mib: Baseline, reserve, and allocation total, in MiB.
+        baseline_and_reserve_fit: Whether baseline plus reserve fits the limit.
+    """
+
+    container_memory_mib: float
+    baseline_memory_mib: float
+    reserve_fraction: float
+    reserved_memory_mib: float
+    memory_per_operation_mib: float
+    available_workload_memory_mib: float
+    maximum_concurrent_operations: int
+    allocated_workload_memory_mib: float
+    remaining_workload_memory_mib: float
+    total_modeled_memory_mib: float
+    baseline_and_reserve_fit: bool
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryRequirementEstimate:
+    """Model the container memory needed for requested concurrency.
+
+    Attributes:
+        desired_concurrent_operations: Requested whole-operation concurrency.
+        baseline_memory_mib: Application baseline memory, in MiB.
+        memory_per_operation_mib: Modeled memory per operation, in MiB.
+        reserve_fraction: Unitless fraction of container memory reserved.
+        workload_memory_mib: Memory for requested operations, in MiB.
+        minimum_unrounded_memory_mib: Mathematical minimum, in MiB.
+        required_container_memory_mib: Minimum rounded-up whole MiB requirement.
+        reserved_memory_mib: Reserve calculated from rounded container memory, in MiB.
+        remaining_workload_memory_mib: Memory left after baseline, reserve, and
+            requested operations, in MiB.
+
+    If both baseline and desired concurrency are zero, the modeled requirement
+    and all memory totals are zero.
+    """
+
+    desired_concurrent_operations: int
+    baseline_memory_mib: float
+    memory_per_operation_mib: float
+    reserve_fraction: float
+    workload_memory_mib: float
+    minimum_unrounded_memory_mib: float
+    required_container_memory_mib: int
+    reserved_memory_mib: float
+    remaining_workload_memory_mib: float
+
+
 def calculate_measurement_statistics(
     values: list[float],
 ) -> MeasurementStatistics:
@@ -1347,6 +1410,225 @@ def analyze_concurrent_result(
             experiment_residual_mib=(
                 result.residual_rss_bytes / mib
             ),
+        ),
+    )
+
+
+def _validate_capacity_parameters(
+    baseline_memory_mib: float,
+    memory_per_operation_mib: float,
+    reserve_fraction: float,
+) -> None:
+    _validate_concurrent_number(
+        baseline_memory_mib,
+        "Baseline memory",
+        allow_zero=True,
+    )
+    _validate_concurrent_number(
+        memory_per_operation_mib,
+        "Memory per operation",
+    )
+    _validate_concurrent_number(
+        reserve_fraction,
+        "Reserve fraction",
+        allow_zero=True,
+    )
+
+    if reserve_fraction >= 1:
+        raise ValueError(
+            "Reserve fraction must be less than one."
+        )
+
+
+def _fraction_to_finite_float(
+    value: Fraction,
+    name: str,
+) -> float:
+    try:
+        converted = float(value)
+    except OverflowError as exc:
+        raise ValueError(
+            f"{name} cannot be represented as a finite float."
+        ) from exc
+
+    if (
+        not math.isfinite(converted)
+        or (value != 0 and converted == 0)
+    ):
+        raise ValueError(
+            f"{name} cannot be represented as a finite float."
+        )
+
+    return converted
+
+
+def _capacity_fraction(value: int | float) -> Fraction:
+    """Preserve the supplied decimal representation for exact boundary math."""
+
+    return Fraction(str(value))
+
+
+def calculate_memory_capacity(
+    container_memory_mib: float,
+    baseline_memory_mib: float,
+    *,
+    memory_per_operation_mib: float = 65.0,
+    reserve_fraction: float = 0.25,
+) -> MemoryCapacityEstimate:
+    """Estimate memory-limited whole-operation capacity.
+
+    Inputs and returned memory amounts are in MiB. The reserve fraction is
+    unitless. Calculations use exact rational forms of the supplied decimal
+    representations when determining whole-operation boundaries.
+    """
+
+    _validate_concurrent_number(
+        container_memory_mib,
+        "Container memory",
+    )
+    _validate_capacity_parameters(
+        baseline_memory_mib,
+        memory_per_operation_mib,
+        reserve_fraction,
+    )
+
+    container = _capacity_fraction(container_memory_mib)
+    baseline = _capacity_fraction(baseline_memory_mib)
+    per_operation = _capacity_fraction(memory_per_operation_mib)
+    reserve_rate = _capacity_fraction(reserve_fraction)
+
+    reserved = container * reserve_rate
+    raw_workload_budget = container - baseline - reserved
+    baseline_and_reserve_fit = raw_workload_budget >= 0
+    available = max(Fraction(0), raw_workload_budget)
+    maximum_operations = available // per_operation
+    allocated = maximum_operations * per_operation
+    remaining = available - allocated
+    total_modeled = baseline + reserved + allocated
+
+    return MemoryCapacityEstimate(
+        container_memory_mib=_fraction_to_finite_float(
+            container,
+            "Container memory",
+        ),
+        baseline_memory_mib=_fraction_to_finite_float(
+            baseline,
+            "Baseline memory",
+        ),
+        reserve_fraction=_fraction_to_finite_float(
+            reserve_rate,
+            "Reserve fraction",
+        ),
+        reserved_memory_mib=_fraction_to_finite_float(
+            reserved,
+            "Reserved memory",
+        ),
+        memory_per_operation_mib=_fraction_to_finite_float(
+            per_operation,
+            "Memory per operation",
+        ),
+        available_workload_memory_mib=_fraction_to_finite_float(
+            available,
+            "Available workload memory",
+        ),
+        maximum_concurrent_operations=maximum_operations,
+        allocated_workload_memory_mib=_fraction_to_finite_float(
+            allocated,
+            "Allocated workload memory",
+        ),
+        remaining_workload_memory_mib=_fraction_to_finite_float(
+            remaining,
+            "Remaining workload memory",
+        ),
+        total_modeled_memory_mib=_fraction_to_finite_float(
+            total_modeled,
+            "Total modeled memory",
+        ),
+        baseline_and_reserve_fit=baseline_and_reserve_fit,
+    )
+
+
+def estimate_required_memory(
+    desired_concurrent_operations: int,
+    baseline_memory_mib: float,
+    *,
+    memory_per_operation_mib: float = 65.0,
+    reserve_fraction: float = 0.25,
+) -> MemoryRequirementEstimate:
+    """Estimate a rounded-up container memory requirement.
+
+    Memory quantities are in MiB and the reserve fraction is unitless. The
+    returned requirement is a modeled minimum, not a guaranteed ECS task size.
+    """
+
+    _validate_analysis_count(
+        desired_concurrent_operations,
+        "Desired concurrent operations",
+        allow_zero=True,
+    )
+    _validate_capacity_parameters(
+        baseline_memory_mib,
+        memory_per_operation_mib,
+        reserve_fraction,
+    )
+
+    baseline = _capacity_fraction(baseline_memory_mib)
+    per_operation = _capacity_fraction(memory_per_operation_mib)
+    reserve_rate = _capacity_fraction(reserve_fraction)
+    workload_memory = (
+        desired_concurrent_operations * per_operation
+    )
+    minimum_memory = (
+        (baseline + workload_memory)
+        / (1 - reserve_rate)
+    )
+    required_container_memory = math.ceil(minimum_memory)
+    reserved_memory = (
+        required_container_memory * reserve_rate
+    )
+    remaining_workload_memory = (
+        required_container_memory
+        - baseline
+        - reserved_memory
+        - workload_memory
+    )
+
+    if remaining_workload_memory < 0:
+        raise ArithmeticError(
+            "Rounded container memory is insufficient for the requested "
+            "concurrency."
+        )
+
+    return MemoryRequirementEstimate(
+        desired_concurrent_operations=desired_concurrent_operations,
+        baseline_memory_mib=_fraction_to_finite_float(
+            baseline,
+            "Baseline memory",
+        ),
+        memory_per_operation_mib=_fraction_to_finite_float(
+            per_operation,
+            "Memory per operation",
+        ),
+        reserve_fraction=_fraction_to_finite_float(
+            reserve_rate,
+            "Reserve fraction",
+        ),
+        workload_memory_mib=_fraction_to_finite_float(
+            workload_memory,
+            "Workload memory",
+        ),
+        minimum_unrounded_memory_mib=_fraction_to_finite_float(
+            minimum_memory,
+            "Minimum unrounded memory",
+        ),
+        required_container_memory_mib=required_container_memory,
+        reserved_memory_mib=_fraction_to_finite_float(
+            reserved_memory,
+            "Reserved memory",
+        ),
+        remaining_workload_memory_mib=_fraction_to_finite_float(
+            remaining_workload_memory,
+            "Remaining workload memory",
         ),
     )
 

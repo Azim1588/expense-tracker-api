@@ -19,12 +19,16 @@ from benchmarks.benchmark_password_memory import (
     MemoryPredictionAnalysis,
     MemoryGrowthAnalysis,
     ConcurrentBenchmarkAnalysis,
+    MemoryCapacityEstimate,
+    MemoryRequirementEstimate,
     run_sequential_workload,
     run_concurrent_workload,
     run_sustained_workload,
     calculate_measurement_statistics,
     analyze_sequential_result,
     analyze_concurrent_result,
+    calculate_memory_capacity,
+    estimate_required_memory,
     password_hashing_workload,
     create_password_verification_workload,
     BENCHMARK_PASSWORD,
@@ -3486,3 +3490,562 @@ def test_concurrent_analysis_does_not_mutate_input_or_cache_results(
         )
         for batch in concurrent_analysis_result.batches
     ) == original_measurements
+
+
+# ============================================================
+# Memory capacity planning tests
+# ============================================================
+
+
+def invoke_capacity_calculation(
+    direction,
+    *,
+    container_memory_mib=512,
+    desired_concurrent_operations=4,
+    baseline_memory_mib=150,
+    memory_per_operation_mib=65,
+    reserve_fraction=0.25,
+):
+    if direction == "forward":
+        return calculate_memory_capacity(
+            container_memory_mib,
+            baseline_memory_mib,
+            memory_per_operation_mib=memory_per_operation_mib,
+            reserve_fraction=reserve_fraction,
+        )
+
+    return estimate_required_memory(
+        desired_concurrent_operations,
+        baseline_memory_mib,
+        memory_per_operation_mib=memory_per_operation_mib,
+        reserve_fraction=reserve_fraction,
+    )
+
+
+@pytest.mark.parametrize(
+    "container_mib, expected_reserve, expected_budget, expected_operations, expected_remaining",
+    [
+        (512, 128, 234, 3, 39),
+        (1024, 256, 618, 9, 33),
+        (2048, 512, 1386, 21, 21),
+        (4096, 1024, 2922, 44, 62),
+        (8192, 2048, 5994, 92, 14),
+    ],
+)
+def test_forward_capacity_matches_reference_scenarios(
+    container_mib,
+    expected_reserve,
+    expected_budget,
+    expected_operations,
+    expected_remaining,
+):
+    estimate = calculate_memory_capacity(
+        container_mib,
+        baseline_memory_mib=150,
+        memory_per_operation_mib=65,
+        reserve_fraction=0.25,
+    )
+
+    assert isinstance(estimate, MemoryCapacityEstimate)
+    assert estimate.container_memory_mib == container_mib
+    assert estimate.baseline_memory_mib == 150
+    assert estimate.reserve_fraction == 0.25
+    assert estimate.reserved_memory_mib == pytest.approx(expected_reserve)
+    assert estimate.available_workload_memory_mib == pytest.approx(
+        expected_budget
+    )
+    assert estimate.maximum_concurrent_operations == expected_operations
+    assert estimate.allocated_workload_memory_mib == pytest.approx(
+        expected_operations * 65
+    )
+    assert estimate.remaining_workload_memory_mib == pytest.approx(
+        expected_remaining
+    )
+    assert estimate.total_modeled_memory_mib == pytest.approx(
+        150 + expected_reserve + expected_operations * 65
+    )
+    assert estimate.baseline_and_reserve_fit is True
+
+
+def test_forward_capacity_handles_exact_boundaries_and_custom_values():
+    exact = calculate_memory_capacity(
+        200,
+        100,
+        memory_per_operation_mib=100,
+        reserve_fraction=0,
+    )
+    assert exact.maximum_concurrent_operations == 1
+    assert exact.available_workload_memory_mib == 100
+    assert exact.allocated_workload_memory_mib == 100
+    assert exact.remaining_workload_memory_mib == 0
+    assert exact.total_modeled_memory_mib == 200
+
+    custom = calculate_memory_capacity(
+        200,
+        50,
+        memory_per_operation_mib=20,
+        reserve_fraction=0.1,
+    )
+    assert custom.reserved_memory_mib == pytest.approx(20)
+    assert custom.available_workload_memory_mib == pytest.approx(130)
+    assert custom.maximum_concurrent_operations == 6
+    assert custom.allocated_workload_memory_mib == pytest.approx(120)
+    assert custom.remaining_workload_memory_mib == pytest.approx(10)
+    assert custom.total_modeled_memory_mib == pytest.approx(190)
+
+
+def test_forward_capacity_supports_fractional_memory_values():
+    estimate = calculate_memory_capacity(
+        100.5,
+        20.25,
+        memory_per_operation_mib=10.1,
+        reserve_fraction=0.1,
+    )
+
+    assert estimate.reserved_memory_mib == pytest.approx(10.05)
+    assert estimate.available_workload_memory_mib == pytest.approx(70.2)
+    assert estimate.maximum_concurrent_operations == 6
+    assert estimate.allocated_workload_memory_mib == pytest.approx(60.6)
+    assert estimate.remaining_workload_memory_mib == pytest.approx(9.6)
+    assert estimate.total_modeled_memory_mib == pytest.approx(90.9)
+
+
+def test_forward_capacity_uses_decimal_boundary_arithmetic():
+    estimate = calculate_memory_capacity(
+        0.3,
+        0,
+        memory_per_operation_mib=0.1,
+        reserve_fraction=0,
+    )
+
+    assert estimate.maximum_concurrent_operations == 3
+    assert estimate.allocated_workload_memory_mib == pytest.approx(0.3)
+    assert estimate.remaining_workload_memory_mib == pytest.approx(0)
+
+
+def test_forward_capacity_handles_zero_reserve_and_baseline():
+    zero_reserve = calculate_memory_capacity(
+        200,
+        50,
+        memory_per_operation_mib=65,
+        reserve_fraction=0,
+    )
+    assert zero_reserve.reserved_memory_mib == 0
+    assert zero_reserve.maximum_concurrent_operations == 2
+    assert zero_reserve.remaining_workload_memory_mib == pytest.approx(20)
+
+    zero_baseline = calculate_memory_capacity(
+        128,
+        0,
+        memory_per_operation_mib=32,
+        reserve_fraction=0.25,
+    )
+    assert zero_baseline.baseline_memory_mib == 0
+    assert zero_baseline.reserved_memory_mib == pytest.approx(32)
+    assert zero_baseline.maximum_concurrent_operations == 3
+    assert zero_baseline.total_modeled_memory_mib == pytest.approx(128)
+
+
+def test_forward_capacity_reports_insufficient_memory_for_one_operation():
+    estimate = calculate_memory_capacity(
+        512,
+        150,
+        memory_per_operation_mib=300,
+        reserve_fraction=0.25,
+    )
+
+    assert estimate.baseline_and_reserve_fit is True
+    assert estimate.available_workload_memory_mib == pytest.approx(234)
+    assert estimate.maximum_concurrent_operations == 0
+    assert estimate.allocated_workload_memory_mib == 0
+    assert estimate.remaining_workload_memory_mib == pytest.approx(234)
+
+
+@pytest.mark.parametrize(
+    "container_mib, baseline_mib, reserve_mib, total_modeled_mib",
+    [
+        (100, 101, 25, 126),
+        (100, 80, 25, 105),
+    ],
+    ids=["baseline-exceeds-limit", "baseline-plus-reserve-exceeds-limit"],
+)
+def test_forward_capacity_preserves_infeasible_configurations(
+    container_mib,
+    baseline_mib,
+    reserve_mib,
+    total_modeled_mib,
+):
+    estimate = calculate_memory_capacity(
+        container_mib,
+        baseline_mib,
+        reserve_fraction=0.25,
+    )
+
+    assert estimate.baseline_memory_mib == baseline_mib
+    assert estimate.reserved_memory_mib == reserve_mib
+    assert estimate.baseline_and_reserve_fit is False
+    assert estimate.available_workload_memory_mib == 0
+    assert estimate.maximum_concurrent_operations == 0
+    assert estimate.allocated_workload_memory_mib == 0
+    assert estimate.remaining_workload_memory_mib == 0
+    assert estimate.total_modeled_memory_mib == total_modeled_mib
+
+
+def test_forward_capacity_exact_baseline_and_reserve_fit():
+    estimate = calculate_memory_capacity(
+        200,
+        150,
+        reserve_fraction=0.25,
+    )
+
+    assert estimate.baseline_and_reserve_fit is True
+    assert estimate.available_workload_memory_mib == 0
+    assert estimate.maximum_concurrent_operations == 0
+    assert estimate.total_modeled_memory_mib == 200
+
+
+@pytest.mark.parametrize(
+    "desired, expected_required",
+    [
+        (4, 547),
+        (8, 894),
+        (16, 1587),
+        (32, 2974),
+        (64, 5747),
+        (100, 8867),
+    ],
+)
+def test_reverse_capacity_matches_reference_scenarios(
+    desired,
+    expected_required,
+):
+    estimate = estimate_required_memory(
+        desired,
+        baseline_memory_mib=150,
+        memory_per_operation_mib=65,
+        reserve_fraction=0.25,
+    )
+
+    assert isinstance(estimate, MemoryRequirementEstimate)
+    assert estimate.desired_concurrent_operations == desired
+    assert estimate.baseline_memory_mib == 150
+    assert estimate.memory_per_operation_mib == 65
+    assert estimate.reserve_fraction == 0.25
+    assert estimate.workload_memory_mib == pytest.approx(desired * 65)
+    assert estimate.minimum_unrounded_memory_mib == pytest.approx(
+        (150 + desired * 65) / 0.75
+    )
+    assert estimate.required_container_memory_mib == expected_required
+    assert estimate.reserved_memory_mib == pytest.approx(
+        expected_required * 0.25
+    )
+    assert estimate.remaining_workload_memory_mib == pytest.approx(
+        expected_required
+        - 150
+        - expected_required * 0.25
+        - desired * 65
+    )
+
+
+def test_reverse_capacity_handles_exact_and_fractional_requirements():
+    exact = estimate_required_memory(
+        1,
+        8,
+        memory_per_operation_mib=1,
+        reserve_fraction=0.1,
+    )
+    assert exact.minimum_unrounded_memory_mib == pytest.approx(10)
+    assert exact.required_container_memory_mib == 10
+    assert exact.reserved_memory_mib == pytest.approx(1)
+    assert exact.remaining_workload_memory_mib == pytest.approx(0)
+
+    fractional = estimate_required_memory(
+        4,
+        150,
+        memory_per_operation_mib=65,
+        reserve_fraction=0.25,
+    )
+    assert fractional.minimum_unrounded_memory_mib == pytest.approx(
+        546 + 2 / 3
+    )
+    assert fractional.required_container_memory_mib == 547
+    assert fractional.remaining_workload_memory_mib == pytest.approx(0.25)
+
+
+def test_reverse_capacity_supports_zero_concurrency_and_baseline():
+    zero = estimate_required_memory(
+        0,
+        0,
+        memory_per_operation_mib=65,
+        reserve_fraction=0.25,
+    )
+    assert zero.desired_concurrent_operations == 0
+    assert zero.baseline_memory_mib == 0
+    assert zero.workload_memory_mib == 0
+    assert zero.minimum_unrounded_memory_mib == 0
+    assert zero.required_container_memory_mib == 0
+    assert zero.reserved_memory_mib == 0
+    assert zero.remaining_workload_memory_mib == 0
+
+    baseline_only = estimate_required_memory(
+        0,
+        150,
+        reserve_fraction=0.25,
+    )
+    assert baseline_only.minimum_unrounded_memory_mib == 200
+    assert baseline_only.required_container_memory_mib == 200
+    assert baseline_only.reserved_memory_mib == 50
+    assert baseline_only.remaining_workload_memory_mib == 0
+
+
+def test_reverse_capacity_supports_zero_reserve_and_custom_values():
+    estimate = estimate_required_memory(
+        3,
+        10,
+        memory_per_operation_mib=20,
+        reserve_fraction=0,
+    )
+
+    assert estimate.workload_memory_mib == 60
+    assert estimate.minimum_unrounded_memory_mib == 70
+    assert estimate.required_container_memory_mib == 70
+    assert estimate.reserved_memory_mib == 0
+    assert estimate.remaining_workload_memory_mib == 0
+
+
+def test_reverse_capacity_results_are_sufficient_and_minimal_whole_mib():
+    scenarios = [
+        (4, 547),
+        (8, 894),
+        (16, 1587),
+        (32, 2974),
+        (64, 5747),
+        (100, 8867),
+    ]
+
+    for desired, required_mib in scenarios:
+        requirement = estimate_required_memory(desired, 150)
+        capacity = calculate_memory_capacity(
+            requirement.required_container_memory_mib,
+            requirement.baseline_memory_mib,
+        )
+        assert capacity.maximum_concurrent_operations >= desired
+
+        reduced_container_mib = required_mib - 1
+        assert reduced_container_mib > 0
+        reduced_capacity = calculate_memory_capacity(
+            reduced_container_mib,
+            150,
+        )
+        assert reduced_capacity.maximum_concurrent_operations < desired
+
+
+def test_capacity_models_are_immutable_slotted_and_deterministic():
+    forward_first = calculate_memory_capacity(1024, 150)
+    forward_second = calculate_memory_capacity(1024, 150)
+    reverse_first = estimate_required_memory(8, 150)
+    reverse_second = estimate_required_memory(8, 150)
+
+    assert forward_first == forward_second
+    assert forward_first is not forward_second
+    assert reverse_first == reverse_second
+    assert reverse_first is not reverse_second
+    assert not hasattr(forward_first, "__dict__")
+    assert not hasattr(reverse_first, "__dict__")
+
+    with pytest.raises(FrozenInstanceError):
+        forward_first.maximum_concurrent_operations = 0
+
+    with pytest.raises(FrozenInstanceError):
+        reverse_first.required_container_memory_mib = 0
+
+
+def test_capacity_calculations_satisfy_forward_monotonicity():
+    container_capacities = [
+        calculate_memory_capacity(size, 150).maximum_concurrent_operations
+        for size in (512, 1024, 2048, 4096)
+    ]
+    baseline_capacities = [
+        calculate_memory_capacity(2048, baseline).maximum_concurrent_operations
+        for baseline in (0, 100, 200, 400)
+    ]
+    reserve_capacities = [
+        calculate_memory_capacity(
+            2048,
+            150,
+            reserve_fraction=reserve,
+        ).maximum_concurrent_operations
+        for reserve in (0, 0.15, 0.25, 0.35)
+    ]
+    per_operation_capacities = [
+        calculate_memory_capacity(
+            2048,
+            150,
+            memory_per_operation_mib=per_operation,
+        ).maximum_concurrent_operations
+        for per_operation in (32, 65, 100, 200)
+    ]
+
+    assert container_capacities == sorted(container_capacities)
+    assert baseline_capacities == sorted(
+        baseline_capacities,
+        reverse=True,
+    )
+    assert reserve_capacities == sorted(
+        reserve_capacities,
+        reverse=True,
+    )
+    assert per_operation_capacities == sorted(
+        per_operation_capacities,
+        reverse=True,
+    )
+
+
+def test_capacity_calculations_satisfy_reverse_monotonicity():
+    requirements = [
+        estimate_required_memory(desired, 150).required_container_memory_mib
+        for desired in (0, 1, 4, 16, 64, 100)
+    ]
+
+    assert requirements == sorted(requirements)
+
+
+def test_forward_allocations_fit_and_leave_less_than_one_operation():
+    for container_mib in (512, 1024, 2048, 4096, 8192):
+        estimate = calculate_memory_capacity(container_mib, 150)
+        assert estimate.baseline_and_reserve_fit is True
+        assert estimate.total_modeled_memory_mib <= container_mib
+        assert estimate.remaining_workload_memory_mib >= 0
+        assert (
+            estimate.remaining_workload_memory_mib
+            < estimate.memory_per_operation_mib
+        )
+
+
+def test_reverse_remaining_memory_is_nonnegative():
+    for desired in (0, 1, 4, 16, 64, 100):
+        estimate = estimate_required_memory(desired, 150)
+        assert estimate.remaining_workload_memory_mib >= 0
+
+
+@pytest.mark.parametrize(
+    "direction",
+    ["forward", "reverse"],
+)
+@pytest.mark.parametrize(
+    "parameter, value, exception",
+    [
+        ("baseline_memory_mib", -1, ValueError),
+        ("baseline_memory_mib", float("nan"), ValueError),
+        ("baseline_memory_mib", float("inf"), ValueError),
+        ("baseline_memory_mib", float("-inf"), ValueError),
+        ("baseline_memory_mib", True, TypeError),
+        ("baseline_memory_mib", "150", TypeError),
+        ("memory_per_operation_mib", 0, ValueError),
+        ("memory_per_operation_mib", -1, ValueError),
+        ("memory_per_operation_mib", float("nan"), ValueError),
+        ("memory_per_operation_mib", float("inf"), ValueError),
+        ("memory_per_operation_mib", float("-inf"), ValueError),
+        ("memory_per_operation_mib", True, TypeError),
+        ("memory_per_operation_mib", "65", TypeError),
+        ("reserve_fraction", -0.1, ValueError),
+        ("reserve_fraction", 1, ValueError),
+        ("reserve_fraction", 1.1, ValueError),
+        ("reserve_fraction", float("nan"), ValueError),
+        ("reserve_fraction", float("inf"), ValueError),
+        ("reserve_fraction", float("-inf"), ValueError),
+        ("reserve_fraction", True, TypeError),
+        ("reserve_fraction", "0.25", TypeError),
+    ],
+)
+def test_capacity_functions_validate_shared_numeric_inputs(
+    direction,
+    parameter,
+    value,
+    exception,
+):
+    with pytest.raises(exception):
+        invoke_capacity_calculation(
+            direction,
+            **{parameter: value},
+        )
+
+
+@pytest.mark.parametrize(
+    "container_mib, exception",
+    [
+        (0, ValueError),
+        (-1, ValueError),
+        (float("nan"), ValueError),
+        (float("inf"), ValueError),
+        (float("-inf"), ValueError),
+        (True, TypeError),
+        ("512", TypeError),
+    ],
+)
+def test_forward_capacity_validates_container_memory(
+    container_mib,
+    exception,
+):
+    with pytest.raises(exception):
+        calculate_memory_capacity(container_mib, 150)
+
+
+@pytest.mark.parametrize(
+    "desired, exception",
+    [
+        (-1, ValueError),
+        (True, TypeError),
+        (1.5, TypeError),
+        ("4", TypeError),
+    ],
+)
+def test_reverse_capacity_validates_desired_concurrency(
+    desired,
+    exception,
+):
+    with pytest.raises(exception):
+        estimate_required_memory(desired, 150)
+
+
+def test_capacity_functions_reject_unrepresentable_derived_values():
+    with pytest.raises(ValueError, match="Total modeled memory"):
+        calculate_memory_capacity(
+            1e308,
+            1e308,
+            reserve_fraction=0.9,
+        )
+
+    with pytest.raises(ValueError, match="Workload memory"):
+        estimate_required_memory(
+            10**1000,
+            0,
+        )
+
+    with pytest.raises(ValueError, match="Reserved memory"):
+        calculate_memory_capacity(
+            1e-320,
+            0,
+            memory_per_operation_mib=1e-320,
+            reserve_fraction=1e-320,
+        )
+
+
+def test_capacity_calculations_do_not_mutate_inputs():
+    values = (512, 150, 65, 0.25, 4)
+    original_values = tuple(values)
+
+    calculate_memory_capacity(
+        values[0],
+        values[1],
+        memory_per_operation_mib=values[2],
+        reserve_fraction=values[3],
+    )
+    estimate_required_memory(
+        values[4],
+        values[1],
+        memory_per_operation_mib=values[2],
+        reserve_fraction=values[3],
+    )
+
+    assert values == original_values
