@@ -924,6 +924,88 @@ class SequentialBenchmarkAnalysis:
     post_operation_growth_mib: float
 
 
+@dataclass(frozen=True, slots=True)
+class DurationPercentiles:
+    """Batch duration percentiles in milliseconds using linear interpolation.
+
+    The sorted-sample position is (n - 1) × p, with p in [0, 1].
+    """
+
+    p50: float
+    p95: float
+    p99: float
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryPredictionAnalysis:
+    """Compare measured batch RSS increases with a theoretical estimate.
+
+    Memory quantities and prediction errors are in MiB. Percentage error
+    compares the mean observed batch increase with the theoretical batch
+    estimate. The model assumes overlapping memory-intensive operations;
+    configured worker count does not prove simultaneous allocation.
+    """
+
+    expected_memory_per_worker_mib: float
+    expected_batch_memory_mib: float
+    mean_observed_batch_memory_mib: float
+    mean_observed_memory_per_worker_mib: float
+    signed_prediction_error_mib: float
+    absolute_prediction_error_mib: float
+    percentage_prediction_error: float
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryGrowthAnalysis:
+    """Represent batch baseline and final RSS changes in MiB.
+
+    The direction of a measured change alone does not establish a leak or
+    prove healthy memory management.
+    """
+
+    first_batch_baseline_mib: float
+    last_batch_baseline_mib: float
+    baseline_growth_mib: float
+    first_batch_final_mib: float
+    last_batch_final_mib: float
+    final_rss_growth_mib: float
+    experiment_residual_mib: float
+
+
+@dataclass(frozen=True, slots=True)
+class ConcurrentBenchmarkAnalysis:
+    """Summarize concurrent measurements with explicit units.
+
+    RSS statistics, memory prediction, and memory growth use MiB. Duration
+    and sampling interval statistics use milliseconds. Throughput uses
+    operations per second. Duration percentiles describe batches, not
+    individual requests. Active-batch throughput excludes recovery intervals
+    and is not full experiment throughput. Sampling intervals are measured
+    between adjacent samples within each batch, not across recovery periods.
+    """
+
+    batch_count: int
+    total_operations: int
+
+    baseline_rss_statistics: MeasurementStatistics
+    peak_rss_statistics: MeasurementStatistics
+    final_rss_statistics: MeasurementStatistics
+    incremental_rss_statistics: MeasurementStatistics
+    residual_rss_statistics: MeasurementStatistics
+
+    duration_statistics: MeasurementStatistics
+    duration_percentiles: DurationPercentiles
+
+    throughput_statistics: MeasurementStatistics
+    active_batch_throughput: float
+
+    sampling_statistics: MeasurementStatistics | None
+    total_memory_samples: int
+
+    memory_prediction: MemoryPredictionAnalysis
+    memory_growth: MemoryGrowthAnalysis
+
+
 def calculate_measurement_statistics(
     values: list[float],
 ) -> MeasurementStatistics:
@@ -1003,6 +1085,269 @@ def analyze_sequential_result(
         ),
 
         post_operation_growth_mib=growth_mib,
+    )
+
+
+def _validate_analysis_count(
+    value: object,
+    name: str,
+    *,
+    allow_zero: bool,
+) -> None:
+    if type(value) is not int:
+        raise TypeError(f"{name} must be an integer.")
+
+    if value < 0 or (not allow_zero and value == 0):
+        qualifier = "nonnegative" if allow_zero else "greater than zero"
+        raise ValueError(f"{name} must be {qualifier}.")
+
+
+def _calculate_linear_percentile(
+    values: list[float],
+    percentile: float,
+) -> float:
+    """Return a percentile interpolated at position (n - 1) × p."""
+
+    sorted_values = sorted(values)
+    position = (len(sorted_values) - 1) * percentile
+    lower_index = math.floor(position)
+    upper_index = math.ceil(position)
+
+    if lower_index == upper_index:
+        return sorted_values[lower_index]
+
+    weight = position - lower_index
+    return (
+        sorted_values[lower_index] * (1 - weight)
+        + sorted_values[upper_index] * weight
+    )
+
+
+def analyze_concurrent_result(
+    result: ConcurrentBenchmarkResult,
+    *,
+    expected_memory_per_worker_mib: float = 64.0,
+) -> ConcurrentBenchmarkAnalysis:
+    """Analyze concurrent batch measurements without executing operations.
+
+    Memory statistics and growth use MiB, duration and sampling intervals
+    use milliseconds, and throughput uses operations per second. Duration
+    percentiles describe batch durations, not request latency. Aggregate
+    active-batch throughput excludes recovery intervals and is not full
+    experiment throughput. Sampling intervals are observed deltas, not the
+    configured sampling interval.
+    """
+
+    if not isinstance(result, ConcurrentBenchmarkResult):
+        raise TypeError(
+            "Result must be a ConcurrentBenchmarkResult."
+        )
+
+    if not result.batches:
+        raise ValueError(
+            "At least one completed batch is required."
+        )
+
+    _validate_analysis_count(
+        result.workers,
+        "Worker count",
+        allow_zero=False,
+    )
+    _validate_concurrent_number(
+        expected_memory_per_worker_mib,
+        "Expected memory per worker",
+    )
+
+    durations: list[float] = []
+    sampling_intervals: list[float] = []
+    total_memory_samples = 0
+
+    for batch_number, batch in enumerate(result.batches, start=1):
+        _validate_analysis_count(
+            batch.completed_operations,
+            f"Completed operations in batch {batch_number}",
+            allow_zero=True,
+        )
+
+        try:
+            duration_ms = batch.duration_ms
+        except (OverflowError, TypeError) as exc:
+            raise TypeError(
+                f"Duration for batch {batch_number} must be numeric."
+            ) from exc
+
+        if not math.isfinite(duration_ms) or duration_ms < 0:
+            raise ValueError(
+                f"Duration for batch {batch_number} must be finite "
+                "and nonnegative."
+            )
+
+        durations.append(duration_ms)
+        total_memory_samples += len(batch.samples)
+
+        previous_timestamp: int | None = None
+        for sample in batch.samples:
+            timestamp = sample.timestamp_ns
+            if type(timestamp) is not int:
+                raise TypeError(
+                    "Memory sample timestamps must be integers."
+                )
+
+            if (
+                previous_timestamp is not None
+                and timestamp < previous_timestamp
+            ):
+                raise ValueError(
+                    f"Memory sample timestamps in batch {batch_number} "
+                    "must be nondecreasing."
+                )
+
+            if previous_timestamp is not None:
+                sampling_intervals.append(
+                    (
+                        timestamp - previous_timestamp
+                    ) / NANOSECONDS_PER_MILLISECOND
+                )
+            previous_timestamp = timestamp
+
+    mib = BYTES_PER_MIB
+    baseline_rss = [
+        batch.baseline_rss_bytes / mib
+        for batch in result.batches
+    ]
+    peak_rss = [
+        batch.peak_rss_bytes / mib
+        for batch in result.batches
+    ]
+    final_rss = [
+        batch.final_rss_bytes / mib
+        for batch in result.batches
+    ]
+    incremental_rss = [
+        batch.incremental_rss_bytes / mib
+        for batch in result.batches
+    ]
+    residual_rss = [
+        batch.residual_rss_bytes / mib
+        for batch in result.batches
+    ]
+    batch_throughput = [
+        batch.throughput_per_second
+        for batch in result.batches
+    ]
+
+    mean_observed_batch_memory = statistics.mean(
+        incremental_rss
+    )
+    try:
+        expected_batch_memory = (
+            result.workers * expected_memory_per_worker_mib
+        )
+    except OverflowError as exc:
+        raise ValueError(
+            "Expected batch memory must be finite."
+        ) from exc
+
+    if not math.isfinite(expected_batch_memory):
+        raise ValueError(
+            "Expected batch memory must be finite."
+        )
+    signed_prediction_error = (
+        mean_observed_batch_memory
+        - expected_batch_memory
+    )
+
+    first_batch = result.batches[0]
+    last_batch = result.batches[-1]
+    first_batch_baseline = first_batch.baseline_rss_bytes / mib
+    last_batch_baseline = last_batch.baseline_rss_bytes / mib
+    first_batch_final = first_batch.final_rss_bytes / mib
+    last_batch_final = last_batch.final_rss_bytes / mib
+    total_batch_duration_seconds = sum(durations) / 1000
+
+    return ConcurrentBenchmarkAnalysis(
+        batch_count=len(result.batches),
+        total_operations=sum(
+            batch.completed_operations
+            for batch in result.batches
+        ),
+        baseline_rss_statistics=calculate_measurement_statistics(
+            baseline_rss
+        ),
+        peak_rss_statistics=calculate_measurement_statistics(
+            peak_rss
+        ),
+        final_rss_statistics=calculate_measurement_statistics(
+            final_rss
+        ),
+        incremental_rss_statistics=calculate_measurement_statistics(
+            incremental_rss
+        ),
+        residual_rss_statistics=calculate_measurement_statistics(
+            residual_rss
+        ),
+        duration_statistics=calculate_measurement_statistics(
+            durations
+        ),
+        duration_percentiles=DurationPercentiles(
+            p50=_calculate_linear_percentile(durations, 0.50),
+            p95=_calculate_linear_percentile(durations, 0.95),
+            p99=_calculate_linear_percentile(durations, 0.99),
+        ),
+        throughput_statistics=calculate_measurement_statistics(
+            batch_throughput
+        ),
+        active_batch_throughput=(
+            sum(
+                batch.completed_operations
+                for batch in result.batches
+            )
+            / total_batch_duration_seconds
+            if total_batch_duration_seconds > 0
+            else 0.0
+        ),
+        sampling_statistics=(
+            calculate_measurement_statistics(sampling_intervals)
+            if sampling_intervals
+            else None
+        ),
+        total_memory_samples=total_memory_samples,
+        memory_prediction=MemoryPredictionAnalysis(
+            expected_memory_per_worker_mib=(
+                expected_memory_per_worker_mib
+            ),
+            expected_batch_memory_mib=expected_batch_memory,
+            mean_observed_batch_memory_mib=(
+                mean_observed_batch_memory
+            ),
+            mean_observed_memory_per_worker_mib=(
+                mean_observed_batch_memory / result.workers
+            ),
+            signed_prediction_error_mib=signed_prediction_error,
+            absolute_prediction_error_mib=abs(
+                signed_prediction_error
+            ),
+            percentage_prediction_error=(
+                abs(signed_prediction_error)
+                / expected_batch_memory
+                * 100
+            ),
+        ),
+        memory_growth=MemoryGrowthAnalysis(
+            first_batch_baseline_mib=first_batch_baseline,
+            last_batch_baseline_mib=last_batch_baseline,
+            baseline_growth_mib=(
+                last_batch_baseline - first_batch_baseline
+            ),
+            first_batch_final_mib=first_batch_final,
+            last_batch_final_mib=last_batch_final,
+            final_rss_growth_mib=(
+                last_batch_final - first_batch_final
+            ),
+            experiment_residual_mib=(
+                result.residual_rss_bytes / mib
+            ),
+        ),
     )
 
 

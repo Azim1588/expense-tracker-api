@@ -1,8 +1,9 @@
 """Tests for the password memory benchmarking components."""
 import benchmarks.benchmark_password_memory as memory_benchmark
+import statistics
 import threading
 import time
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 
 import pytest
@@ -14,11 +15,16 @@ from benchmarks.benchmark_password_memory import (
     SequentialBenchmarkResult,
     ConcurrentBatchMeasurement,
     ConcurrentBenchmarkResult,
+    DurationPercentiles,
+    MemoryPredictionAnalysis,
+    MemoryGrowthAnalysis,
+    ConcurrentBenchmarkAnalysis,
     run_sequential_workload,
     run_concurrent_workload,
     run_sustained_workload,
     calculate_measurement_statistics,
     analyze_sequential_result,
+    analyze_concurrent_result,
     password_hashing_workload,
     create_password_verification_workload,
     BENCHMARK_PASSWORD,
@@ -2757,3 +2763,726 @@ def test_sustained_workload_preserves_execution_error_during_cleanup(
     )
     assert state["monitors"][0].stopped is True
     assert state["executors"][0].shutdown_called is True
+
+
+# ============================================================
+# Concurrent statistical analysis tests
+# ============================================================
+
+
+def make_analysis_batch(
+    batch_number,
+    duration_ms,
+    baseline_mib,
+    final_mib,
+    sample_points=(),
+    completed_operations=1,
+):
+    start_ns = batch_number * 1_000_000_000
+    return ConcurrentBatchMeasurement(
+        batch_number=batch_number,
+        completed_operations=completed_operations,
+        started_at_ns=start_ns,
+        finished_at_ns=start_ns + int(duration_ms * 1_000_000),
+        baseline_rss_bytes=baseline_mib * 1024**2,
+        final_rss_bytes=final_mib * 1024**2,
+        samples=tuple(
+            MemorySample(
+                timestamp_ns=(
+                    start_ns + int(offset_ms * 1_000_000)
+                ),
+                rss_bytes=rss_mib * 1024**2,
+            )
+            for offset_ms, rss_mib in sample_points
+        ),
+    )
+
+
+def make_analysis_result(
+    batches,
+    *,
+    workers=2,
+    baseline_mib=90,
+    final_mib=95,
+):
+    return ConcurrentBenchmarkResult(
+        workload_name="Synthetic analysis",
+        workers=workers,
+        baseline_rss_bytes=baseline_mib * 1024**2,
+        final_rss_bytes=final_mib * 1024**2,
+        batches=tuple(batches),
+    )
+
+
+@pytest.fixture
+def concurrent_analysis_result():
+    return make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                300,
+                100,
+                101,
+                sample_points=((10, 120), (11, 130)),
+                completed_operations=2,
+            ),
+            make_analysis_batch(
+                2,
+                100,
+                110,
+                108,
+                sample_points=((20, 150), (23, 140)),
+                completed_operations=3,
+            ),
+            make_analysis_batch(
+                3,
+                200,
+                120,
+                125,
+                sample_points=((30, 155), (31, 158), (35, 160)),
+                completed_operations=7,
+            ),
+        ],
+    )
+
+
+def test_concurrent_analysis_returns_immutable_slotted_models(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    assert isinstance(analysis, ConcurrentBenchmarkAnalysis)
+    assert isinstance(analysis.duration_percentiles, DurationPercentiles)
+    assert isinstance(analysis.memory_prediction, MemoryPredictionAnalysis)
+    assert isinstance(analysis.memory_growth, MemoryGrowthAnalysis)
+
+    for model in (
+        analysis,
+        analysis.duration_percentiles,
+        analysis.memory_prediction,
+        analysis.memory_growth,
+    ):
+        assert not hasattr(model, "__dict__")
+
+    with pytest.raises(FrozenInstanceError):
+        analysis.batch_count = 0
+
+    with pytest.raises(FrozenInstanceError):
+        analysis.duration_percentiles.p50 = 0
+
+    with pytest.raises(FrozenInstanceError):
+        analysis.memory_prediction.expected_batch_memory_mib = 0
+
+    with pytest.raises(FrozenInstanceError):
+        analysis.memory_growth.baseline_growth_mib = 0
+
+
+def test_concurrent_analysis_calculates_memory_statistics(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    assert analysis.batch_count == 3
+    assert analysis.total_operations == 12
+
+    baseline = analysis.baseline_rss_statistics
+    assert baseline.count == 3
+    assert baseline.minimum == pytest.approx(100)
+    assert baseline.maximum == pytest.approx(120)
+    assert baseline.mean == pytest.approx(110)
+    assert baseline.median == pytest.approx(110)
+    assert baseline.standard_deviation == pytest.approx(
+        statistics.pstdev([100, 110, 120])
+    )
+
+    peak = analysis.peak_rss_statistics
+    assert peak.minimum == pytest.approx(130)
+    assert peak.maximum == pytest.approx(160)
+    assert peak.mean == pytest.approx(440 / 3)
+
+    final = analysis.final_rss_statistics
+    assert final.minimum == pytest.approx(101)
+    assert final.maximum == pytest.approx(125)
+    assert final.median == pytest.approx(108)
+
+    incremental = analysis.incremental_rss_statistics
+    assert incremental.minimum == pytest.approx(30)
+    assert incremental.maximum == pytest.approx(40)
+    assert incremental.mean == pytest.approx(110 / 3)
+
+    residual = analysis.residual_rss_statistics
+    assert residual.minimum == pytest.approx(-2)
+    assert residual.maximum == pytest.approx(5)
+    assert residual.mean == pytest.approx(4 / 3)
+    assert residual.median == pytest.approx(1)
+
+
+@pytest.mark.parametrize(
+    "final_mib, expected_residual",
+    [
+        (102, 2),
+        (98, -2),
+        (100, 0),
+    ],
+    ids=["positive", "negative", "zero"],
+)
+def test_concurrent_analysis_preserves_residual_memory_sign(
+    final_mib,
+    expected_residual,
+):
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                final_mib,
+                sample_points=((10, 110),),
+            ),
+        ],
+        baseline_mib=100,
+        final_mib=final_mib,
+    )
+
+    analysis = analyze_concurrent_result(result)
+
+    assert analysis.residual_rss_statistics.mean == pytest.approx(
+        expected_residual
+    )
+
+
+@pytest.mark.parametrize(
+    "durations, expected",
+    [
+        ([250], (250, 250, 250)),
+        ([10, 20], (15, 19.5, 19.9)),
+        ([300, 100, 200], (200, 290, 298)),
+        ([100, 100, 300], (100, 280, 296)),
+        ([50, 10, 40, 20, 30], (30, 48, 49.6)),
+    ],
+    ids=[
+        "single",
+        "two-interpolated",
+        "unsorted",
+        "repeated",
+        "exact-and-interpolated-positions",
+    ],
+)
+def test_concurrent_analysis_calculates_linear_duration_percentiles(
+    durations,
+    expected,
+):
+    batches = [
+        make_analysis_batch(
+            index,
+            duration,
+            100,
+            100,
+        )
+        for index, duration in enumerate(durations, start=1)
+    ]
+
+    analysis = analyze_concurrent_result(make_analysis_result(batches))
+
+    assert analysis.duration_percentiles.p50 == pytest.approx(expected[0])
+    assert analysis.duration_percentiles.p95 == pytest.approx(expected[1])
+    assert analysis.duration_percentiles.p99 == pytest.approx(expected[2])
+    duration_statistics = analysis.duration_statistics
+    assert duration_statistics.count == len(durations)
+    assert duration_statistics.minimum == pytest.approx(min(durations))
+    assert duration_statistics.maximum == pytest.approx(max(durations))
+    assert duration_statistics.mean == pytest.approx(
+        statistics.mean(durations)
+    )
+    assert duration_statistics.median == pytest.approx(
+        statistics.median(durations)
+    )
+    assert duration_statistics.standard_deviation == pytest.approx(
+        statistics.pstdev(durations)
+    )
+
+
+def test_concurrent_analysis_calculates_individual_and_aggregate_throughput(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+
+    batch_throughput = [
+        2 / 0.3,
+        3 / 0.1,
+        7 / 0.2,
+    ]
+    assert analysis.throughput_statistics.count == 3
+    assert analysis.throughput_statistics.minimum == pytest.approx(
+        min(batch_throughput)
+    )
+    assert analysis.throughput_statistics.maximum == pytest.approx(
+        max(batch_throughput)
+    )
+    assert analysis.throughput_statistics.mean == pytest.approx(
+        statistics.mean(batch_throughput)
+    )
+    assert analysis.active_batch_throughput == pytest.approx(20)
+    assert analysis.active_batch_throughput != pytest.approx(
+        analysis.throughput_statistics.mean
+    )
+
+
+def test_concurrent_analysis_zero_durations_have_zero_throughput():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                0,
+                100,
+                100,
+                completed_operations=2,
+            ),
+            make_analysis_batch(
+                2,
+                0,
+                100,
+                100,
+                completed_operations=3,
+            ),
+        ],
+    )
+
+    analysis = analyze_concurrent_result(result)
+
+    assert analysis.duration_statistics.mean == 0
+    assert analysis.duration_percentiles == DurationPercentiles(0, 0, 0)
+    assert analysis.throughput_statistics.mean == 0
+    assert analysis.active_batch_throughput == 0
+
+
+def test_concurrent_analysis_accepts_zero_completed_operations():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                100,
+                completed_operations=0,
+            ),
+        ],
+    )
+
+    analysis = analyze_concurrent_result(result)
+
+    assert analysis.total_operations == 0
+    assert analysis.throughput_statistics.mean == 0
+    assert analysis.active_batch_throughput == 0
+
+
+def test_concurrent_analysis_predicts_memory_and_signed_error(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+    prediction = analysis.memory_prediction
+    mean_observed = 110 / 3
+    expected = 2 * 64
+    error = mean_observed - expected
+
+    assert prediction.expected_memory_per_worker_mib == 64
+    assert prediction.expected_batch_memory_mib == expected
+    assert prediction.mean_observed_batch_memory_mib == pytest.approx(
+        mean_observed
+    )
+    assert prediction.mean_observed_memory_per_worker_mib == pytest.approx(
+        mean_observed / 2
+    )
+    assert prediction.signed_prediction_error_mib == pytest.approx(error)
+    assert prediction.absolute_prediction_error_mib == pytest.approx(abs(error))
+    assert prediction.percentage_prediction_error == pytest.approx(
+        abs(error) / expected * 100
+    )
+
+
+@pytest.mark.parametrize(
+    "observed_mib, expected_per_worker, expected_signed_error",
+    [
+        (140, 50, 40),
+        (60, 50, -40),
+    ],
+    ids=["positive-error", "negative-error"],
+)
+def test_concurrent_analysis_prediction_error_sign_and_custom_expectation(
+    observed_mib,
+    expected_per_worker,
+    expected_signed_error,
+):
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                100,
+                sample_points=((10, 100 + observed_mib),),
+            ),
+        ],
+        workers=2,
+    )
+
+    prediction = analyze_concurrent_result(
+        result,
+        expected_memory_per_worker_mib=expected_per_worker,
+    ).memory_prediction
+
+    assert prediction.expected_memory_per_worker_mib == expected_per_worker
+    assert prediction.expected_batch_memory_mib == 2 * expected_per_worker
+    assert prediction.mean_observed_batch_memory_mib == pytest.approx(
+        observed_mib
+    )
+    assert prediction.signed_prediction_error_mib == pytest.approx(
+        expected_signed_error
+    )
+    assert prediction.absolute_prediction_error_mib == pytest.approx(
+        abs(expected_signed_error)
+    )
+    assert prediction.percentage_prediction_error == pytest.approx(40)
+
+
+def test_concurrent_analysis_memory_prediction_exact_match():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                100,
+                sample_points=((10, 228),),
+                completed_operations=2,
+            ),
+        ],
+        workers=2,
+    )
+
+    prediction = analyze_concurrent_result(result).memory_prediction
+
+    assert prediction.expected_batch_memory_mib == pytest.approx(128)
+    assert prediction.mean_observed_batch_memory_mib == pytest.approx(128)
+    assert prediction.signed_prediction_error_mib == pytest.approx(0)
+    assert prediction.absolute_prediction_error_mib == pytest.approx(0)
+    assert prediction.percentage_prediction_error == pytest.approx(0)
+
+
+@pytest.mark.parametrize(
+    "expected_memory",
+    [0, -1, float("nan"), float("inf")],
+)
+def test_concurrent_analysis_rejects_invalid_expected_memory(
+    expected_memory,
+):
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 100, 100)]
+    )
+
+    with pytest.raises(ValueError, match="Expected memory per worker"):
+        analyze_concurrent_result(
+            result,
+            expected_memory_per_worker_mib=expected_memory,
+        )
+
+
+def test_concurrent_analysis_rejects_non_numeric_expected_memory():
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 100, 100)]
+    )
+
+    with pytest.raises(TypeError, match="Expected memory per worker"):
+        analyze_concurrent_result(
+            result,
+            expected_memory_per_worker_mib=True,
+        )
+
+
+def test_concurrent_analysis_rejects_nonfinite_expected_batch_memory():
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 100, 100)],
+        workers=10**1000,
+    )
+
+    with pytest.raises(ValueError, match="Expected batch memory must be finite"):
+        analyze_concurrent_result(result)
+
+
+@pytest.mark.parametrize(
+    "baseline_first, baseline_last, final_first, final_last",
+    [
+        (100, 120, 101, 105),
+        (120, 100, 105, 101),
+        (100, 100, 101, 101),
+    ],
+    ids=["increasing", "decreasing", "stable"],
+)
+def test_concurrent_analysis_calculates_memory_growth(
+    baseline_first,
+    baseline_last,
+    final_first,
+    final_last,
+):
+    result = make_analysis_result(
+        [
+            make_analysis_batch(1, 100, baseline_first, final_first),
+            make_analysis_batch(2, 100, baseline_last, final_last),
+        ],
+        baseline_mib=100,
+        final_mib=98,
+    )
+
+    growth = analyze_concurrent_result(result).memory_growth
+
+    assert growth.first_batch_baseline_mib == baseline_first
+    assert growth.last_batch_baseline_mib == baseline_last
+    assert growth.baseline_growth_mib == baseline_last - baseline_first
+    assert growth.first_batch_final_mib == final_first
+    assert growth.last_batch_final_mib == final_last
+    assert growth.final_rss_growth_mib == final_last - final_first
+    assert growth.experiment_residual_mib == -2
+
+
+def test_concurrent_analysis_single_batch_growth_is_zero():
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 105, 107)],
+        baseline_mib=105,
+        final_mib=102,
+    )
+
+    growth = analyze_concurrent_result(result).memory_growth
+
+    assert growth.baseline_growth_mib == 0
+    assert growth.final_rss_growth_mib == 0
+    assert growth.experiment_residual_mib == -3
+
+
+@pytest.mark.parametrize(
+    "experiment_final_mib, expected_residual_mib",
+    [
+        (102, 2),
+        (100, 0),
+        (98, -2),
+    ],
+    ids=["positive", "zero", "negative"],
+)
+def test_concurrent_analysis_preserves_experiment_residual_sign(
+    experiment_final_mib,
+    expected_residual_mib,
+):
+    result = make_analysis_result(
+        [make_analysis_batch(1, 100, 100, 100)],
+        baseline_mib=100,
+        final_mib=experiment_final_mib,
+    )
+
+    growth = analyze_concurrent_result(result).memory_growth
+
+    assert growth.experiment_residual_mib == expected_residual_mib
+
+
+def test_concurrent_analysis_sampling_intervals_exclude_batch_gaps(
+    concurrent_analysis_result,
+):
+    analysis = analyze_concurrent_result(concurrent_analysis_result)
+    sampling = analysis.sampling_statistics
+
+    assert analysis.total_memory_samples == 7
+    assert sampling is not None
+    assert sampling.count == 4
+    assert sampling.minimum == pytest.approx(1)
+    assert sampling.maximum == pytest.approx(4)
+    assert sampling.mean == pytest.approx(2.25)
+    assert sampling.median == pytest.approx(2)
+    assert sampling.standard_deviation == pytest.approx(
+        statistics.pstdev([1, 3, 1, 4])
+    )
+
+
+@pytest.mark.parametrize(
+    "sample_points",
+    [
+        (),
+        ((10, 120),),
+    ],
+    ids=["empty", "one-sample-per-batch"],
+)
+def test_concurrent_analysis_returns_no_sampling_statistics_without_pairs(
+    sample_points,
+):
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                100,
+                sample_points=sample_points,
+            ),
+            make_analysis_batch(
+                2,
+                100,
+                100,
+                100,
+                sample_points=sample_points,
+            ),
+        ],
+    )
+
+    analysis = analyze_concurrent_result(result)
+
+    assert analysis.sampling_statistics is None
+    assert analysis.total_memory_samples == 2 * len(sample_points)
+
+
+def test_concurrent_analysis_rejects_decreasing_sample_timestamps(
+    concurrent_analysis_result,
+):
+    first_batch = concurrent_analysis_result.batches[0]
+    invalid_batch = replace(
+        first_batch,
+        samples=tuple(reversed(first_batch.samples)),
+    )
+    result = replace(
+        concurrent_analysis_result,
+        batches=(invalid_batch, *concurrent_analysis_result.batches[1:]),
+    )
+
+    with pytest.raises(ValueError, match="timestamps.*nondecreasing"):
+        analyze_concurrent_result(result)
+
+
+def test_concurrent_analysis_accepts_equal_sample_timestamps():
+    result = make_analysis_result(
+        [
+            make_analysis_batch(
+                1,
+                100,
+                100,
+                100,
+                sample_points=((10, 120), (10, 125)),
+            ),
+        ],
+    )
+
+    sampling = analyze_concurrent_result(result).sampling_statistics
+
+    assert sampling is not None
+    assert sampling.count == 1
+    assert sampling.mean == 0
+
+
+@pytest.mark.parametrize(
+    "workers, exception",
+    [
+        (0, ValueError),
+        (-1, ValueError),
+        (True, TypeError),
+        (1.5, TypeError),
+        ("2", TypeError),
+    ],
+)
+def test_concurrent_analysis_validates_worker_count(
+    concurrent_analysis_result,
+    workers,
+    exception,
+):
+    result = replace(concurrent_analysis_result, workers=workers)
+
+    with pytest.raises(exception, match="Worker count"):
+        analyze_concurrent_result(result)
+
+
+def test_concurrent_analysis_requires_a_result_with_batches():
+    with pytest.raises(TypeError, match="ConcurrentBenchmarkResult"):
+        analyze_concurrent_result(None)
+
+    result = make_analysis_result([])
+    with pytest.raises(ValueError, match="At least one completed batch"):
+        analyze_concurrent_result(result)
+
+
+@pytest.mark.parametrize(
+    "completed_operations, exception",
+    [
+        (-1, ValueError),
+        (True, TypeError),
+        (1.5, TypeError),
+    ],
+)
+def test_concurrent_analysis_validates_completed_operation_counts(
+    concurrent_analysis_result,
+    completed_operations,
+    exception,
+):
+    invalid_batch = replace(
+        concurrent_analysis_result.batches[0],
+        completed_operations=completed_operations,
+    )
+    result = replace(
+        concurrent_analysis_result,
+        batches=(invalid_batch, *concurrent_analysis_result.batches[1:]),
+    )
+
+    with pytest.raises(exception, match="Completed operations"):
+        analyze_concurrent_result(result)
+
+
+@pytest.mark.parametrize(
+    "started_at_ns, finished_at_ns",
+    [
+        (100, 99),
+        (0, float("nan")),
+    ],
+    ids=["negative", "non-finite"],
+)
+def test_concurrent_analysis_rejects_invalid_batch_duration(
+    started_at_ns,
+    finished_at_ns,
+):
+    batch = ConcurrentBatchMeasurement(
+        batch_number=1,
+        completed_operations=1,
+        started_at_ns=started_at_ns,
+        finished_at_ns=finished_at_ns,
+        baseline_rss_bytes=100 * 1024**2,
+        final_rss_bytes=100 * 1024**2,
+        samples=(),
+    )
+
+    with pytest.raises(ValueError, match="Duration.*nonnegative"):
+        analyze_concurrent_result(make_analysis_result([batch]))
+
+
+def test_concurrent_analysis_does_not_mutate_input_or_cache_results(
+    concurrent_analysis_result,
+):
+    original_batches = concurrent_analysis_result.batches
+    original_measurements = tuple(
+        (
+            batch.started_at_ns,
+            batch.finished_at_ns,
+            batch.baseline_rss_bytes,
+            batch.final_rss_bytes,
+            batch.samples,
+        )
+        for batch in original_batches
+    )
+
+    first = analyze_concurrent_result(concurrent_analysis_result)
+    second = analyze_concurrent_result(concurrent_analysis_result)
+
+    assert first == second
+    assert first is not second
+    assert concurrent_analysis_result.batches is original_batches
+    assert tuple(
+        (
+            batch.started_at_ns,
+            batch.finished_at_ns,
+            batch.baseline_rss_bytes,
+            batch.final_rss_bytes,
+            batch.samples,
+        )
+        for batch in concurrent_analysis_result.batches
+    ) == original_measurements
