@@ -38,6 +38,8 @@ SELECT id, name, amount, category, notes FROM expenses ORDER BY id DESC LIMIT 10
 An HTTP status alone is not proof of persistence. A correct API result plus a database query (and, for writes, a restart check when relevant) gives stronger evidence that your layers work together.
 ## Feature 03.2 — Password Security
 
+The following 68-test results are the historical initial password security regression baseline. The current full-suite and sequential memory benchmark results are recorded in the next section.
+
 | Test Category | Tests | Status |
 |---|---:|---|
 | Password hashing | 6 | Passed |
@@ -65,3 +67,19 @@ An HTTP status alone is not proof of persistence. A correct API result plus a da
 - [Unit Test Results](../images/feature-03/03.2/02-security-unit-tests.png)
 - [Regression Results](../images/feature-03/03.2/08-regression-tests.png)
 - [Coverage Report](../images/feature-03/03.2/09-coverage-report.png)
+
+## Feature 03.2 — Sequential Password Memory Benchmark
+
+| Quality check | Result |
+|---|---:|
+| Memory benchmark tests | 84 passed |
+| Full project regression tests | 152 passed |
+| Memory benchmark module statements | 183 |
+| Covered statements | 183 |
+| Missing statements | 0 |
+| Memory benchmark module statement coverage | 100% |
+| Dependency integrity (`pip check`) | No broken requirements |
+
+The latest local full-suite run completed in 16.22 seconds. An earlier supplied result listed 13.30 seconds; execution time varies between runs. Full behavioral correctness and branch coverage are not implied by 100% statement coverage.
+
+The focused tests include model immutability, memory monitoring and thread lifecycle, operation measurements, sequential workload execution, descriptive statistics, analysis, password workload integration, error propagation, console reporting, and startup-timeout simulation. See the [sequential memory benchmark report](../benchmarks/03.2-password-memory-benchmark.md) for experimental results and limitations.

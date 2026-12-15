@@ -1,0 +1,634 @@
+"""Memory consumption benchmarks for password security operations."""
+
+import math
+import os
+import statistics
+import threading
+import time
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import psutil
+from security import (
+    hash_password,
+    verify_password,
+)
+
+BYTES_PER_MIB = 1024 ** 2
+NANOSECONDS_PER_MILLISECOND = 1_000_000
+
+BENCHMARK_PASSWORD = "BenchmarkPassword123!"
+
+
+# ================================================================
+# LAYER 1: MEMORY INSTRUMENTATION
+# ================================================================
+
+
+@dataclass(frozen=True, slots=True)
+class MemorySample:
+    """Represent a timestamped process memory measurement."""
+
+    timestamp_ns: int
+    rss_bytes: int
+
+    @property
+    def rss_mib(self) -> float:
+        """Return resident memory in MiB."""
+
+        return self.rss_bytes / BYTES_PER_MIB
+
+
+class MemoryMonitor:
+    """Collect timestamped process RSS measurements."""
+
+    def __init__(
+        self,
+        interval_seconds: float = 0.001,
+    ) -> None:
+
+        if (
+            not math.isfinite(interval_seconds)
+            or interval_seconds <= 0
+        ):
+            raise ValueError(
+                "Sampling interval must be positive and finite"
+            )
+
+        self._interval_seconds = interval_seconds
+        self._process = psutil.Process(os.getpid())
+
+        self._samples: list[MemorySample] = []
+
+        self._stop_event = threading.Event()
+        self._ready_event = threading.Event()
+
+        self._thread: threading.Thread | None = None
+        self._error: Exception | None = None
+
+    def _capture_sample(self) -> MemorySample:
+        """Capture the current process RSS."""
+
+        return MemorySample(
+            timestamp_ns=time.perf_counter_ns(),
+            rss_bytes=self._process.memory_info().rss,
+        )
+
+    def _monitor_loop(self) -> None:
+        """Collect samples until termination is requested."""
+
+        try:
+            while not self._stop_event.is_set():
+
+                sample = self._capture_sample()
+
+                self._samples.append(sample)
+
+                self._ready_event.set()
+
+                self._stop_event.wait(
+                    self._interval_seconds
+                )
+
+        except Exception as exc:
+            self._error = exc
+            self._ready_event.set()
+
+    def start(self) -> None:
+        """Start the background monitoring thread."""
+
+        if self._thread is not None:
+            raise RuntimeError(
+                "MemoryMonitor instances can only be started once"
+            )
+
+        self._thread = threading.Thread(
+            target=self._monitor_loop,
+            name="memory-monitor",
+        )
+
+        self._thread.start()
+
+        if not self._ready_event.wait(timeout=5):
+            self.stop()
+
+            raise RuntimeError(
+                "Memory monitor failed to start"
+            )
+
+        if self._error is not None:
+            self.stop()
+
+    def stop(self) -> None:
+        """Stop monitoring and wait for thread termination."""
+
+        if self._thread is None:
+            return
+
+        self._stop_event.set()
+        self._thread.join()
+
+        if self._error is not None:
+            raise RuntimeError(
+                "Memory monitoring failed"
+            ) from self._error
+
+    @property
+    def samples(self) -> tuple[MemorySample, ...]:
+        """Return an immutable snapshot of collected samples."""
+
+        if self.is_running:
+            raise RuntimeError(
+                "Stop monitoring before accessing samples"
+            )
+
+        return tuple(self._samples)
+
+    @property
+    def is_running(self) -> bool:
+        """Return whether the monitoring thread is active."""
+
+        return (
+            self._thread is not None
+            and self._thread.is_alive()
+        )
+
+
+# ================================================================
+# LAYER 2: WORKLOAD EXECUTION AND RESULT MODELS
+# ================================================================
+
+
+@dataclass(frozen=True, slots=True)
+class OperationMeasurement:
+    """Represent measurements for one workload operation."""
+
+    iteration: int
+    started_at_ns: int
+    finished_at_ns: int
+    rss_before_bytes: int
+    rss_after_bytes: int
+
+    @property
+    def duration_ms(self) -> float:
+        """Return operation duration in milliseconds."""
+
+        return (
+            self.finished_at_ns
+            - self.started_at_ns
+        ) / NANOSECONDS_PER_MILLISECOND
+
+    @property
+    def rss_change_bytes(self) -> int:
+        """Return the net RSS change after the operation."""
+
+        return (
+            self.rss_after_bytes
+            - self.rss_before_bytes
+        )
+
+    @property
+    def rss_change_mib(self) -> float:
+        """Return the net RSS change in MiB."""
+
+        return self.rss_change_bytes / BYTES_PER_MIB
+
+
+@dataclass(frozen=True, slots=True)
+class SequentialBenchmarkResult:
+    """Represent the results of a sequential workload."""
+
+    workload_name: str
+    baseline_rss_bytes: int
+    final_rss_bytes: int
+
+    operations: tuple[OperationMeasurement, ...]
+    samples: tuple[MemorySample, ...]
+
+    @property
+    def iterations(self) -> int:
+        """Return the number of completed operations."""
+
+        return len(self.operations)
+
+    @property
+    def peak_rss_bytes(self) -> int:
+        """Return the highest recorded RSS measurement."""
+
+        peak = max(
+            self.baseline_rss_bytes,
+            self.final_rss_bytes,
+        )
+
+        for sample in self.samples:
+            peak = max(
+                peak,
+                sample.rss_bytes,
+            )
+
+        for operation in self.operations:
+            peak = max(
+                peak,
+                operation.rss_before_bytes,
+                operation.rss_after_bytes,
+            )
+
+        return peak
+
+    @property
+    def incremental_rss_bytes(self) -> int:
+        """Return the increase from baseline to peak RSS."""
+
+        return (
+            self.peak_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+    @property
+    def residual_rss_bytes(self) -> int:
+        """Return the net RSS change after the workload."""
+
+        return (
+            self.final_rss_bytes
+            - self.baseline_rss_bytes
+        )
+
+
+def run_sequential_workload(
+    workload_name: str,
+    operation: Callable[[], object],
+    iterations: int,
+    interval_seconds: float = 0.001,
+) -> SequentialBenchmarkResult:
+    """Execute and measure a sequential workload."""
+
+    if iterations <= 0:
+        raise ValueError(
+            "Iterations must be positive"
+        )
+
+    process = psutil.Process(os.getpid())
+
+    monitor = MemoryMonitor(
+        interval_seconds=interval_seconds,
+    )
+
+    measurements: list[OperationMeasurement] = []
+
+    baseline_rss = process.memory_info().rss
+
+    monitor.start()
+
+    try:
+        for iteration in range(1, iterations + 1):
+
+            rss_before = process.memory_info().rss
+
+            started_at = time.perf_counter_ns()
+
+            operation()
+
+            finished_at = time.perf_counter_ns()
+
+            rss_after = process.memory_info().rss
+
+            measurement = OperationMeasurement(
+                iteration=iteration,
+                started_at_ns=started_at,
+                finished_at_ns=finished_at,
+                rss_before_bytes=rss_before,
+                rss_after_bytes=rss_after,
+            )
+
+            measurements.append(measurement)
+
+    finally:
+        monitor.stop()
+
+    final_rss = process.memory_info().rss
+
+    return SequentialBenchmarkResult(
+        workload_name=workload_name,
+        baseline_rss_bytes=baseline_rss,
+        final_rss_bytes=final_rss,
+        operations=tuple(measurements),
+        samples=monitor.samples,
+    )
+
+
+# ================================================================
+# LAYER 3: STATISTICAL ANALYSIS
+# ================================================================
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurementStatistics:
+    """Represent descriptive statistics for measurements."""
+
+    count: int
+    minimum: float
+    maximum: float
+    mean: float
+    median: float
+    standard_deviation: float
+
+
+@dataclass(frozen=True, slots=True)
+class SequentialBenchmarkAnalysis:
+    """Represent analyzed sequential benchmark results."""
+
+    duration_statistics: MeasurementStatistics
+
+    sampling_statistics: MeasurementStatistics | None
+
+    post_operation_rss_statistics: MeasurementStatistics
+
+    post_operation_growth_mib: float
+
+
+def calculate_measurement_statistics(
+    values: list[float],
+) -> MeasurementStatistics:
+    """Calculate descriptive statistics for measurements."""
+
+    if not values:
+        raise ValueError(
+            "At least one measurement is required"
+        )
+
+    return MeasurementStatistics(
+        count=len(values),
+        minimum=min(values),
+        maximum=max(values),
+        mean=statistics.mean(values),
+        median=statistics.median(values),
+        standard_deviation=statistics.pstdev(values),
+    )
+
+
+def analyze_sequential_result(
+    result: SequentialBenchmarkResult,
+) -> SequentialBenchmarkAnalysis:
+    """Analyze sequential workload measurements."""
+
+    if not result.operations:
+        raise ValueError(
+            "At least one completed operation is required"
+        )
+
+    durations = [
+        operation.duration_ms
+        for operation in result.operations
+    ]
+
+    sampling_intervals = [
+        (
+            current.timestamp_ns
+            - previous.timestamp_ns
+        ) / NANOSECONDS_PER_MILLISECOND
+
+        for previous, current in zip(
+            result.samples,
+            result.samples[1:],
+        )
+    ]
+
+    post_operation_rss = [
+        operation.rss_after_bytes / BYTES_PER_MIB
+        for operation in result.operations
+    ]
+
+    growth_mib = (
+        post_operation_rss[-1]
+        - post_operation_rss[0]
+    )
+
+    return SequentialBenchmarkAnalysis(
+        duration_statistics=(
+            calculate_measurement_statistics(
+                durations
+            )
+        ),
+
+        sampling_statistics=(
+            calculate_measurement_statistics(
+                sampling_intervals
+            )
+            if sampling_intervals
+            else None
+        ),
+
+        post_operation_rss_statistics=(
+            calculate_measurement_statistics(
+                post_operation_rss
+            )
+        ),
+
+        post_operation_growth_mib=growth_mib,
+    )
+
+
+# ================================================================
+# LAYER 4: BENCHMARK REPORTING
+# ================================================================
+
+
+def print_sequential_report(
+    result: SequentialBenchmarkResult,
+    analysis: SequentialBenchmarkAnalysis,
+) -> None:
+    """Print sequential memory benchmark results."""
+
+    durations = analysis.duration_statistics
+    sampling = analysis.sampling_statistics
+    memory = analysis.post_operation_rss_statistics
+
+    print("=" * 65)
+    print("SEQUENTIAL MEMORY BENCHMARK")
+    print("=" * 65)
+
+    print(f"Workload:           {result.workload_name}")
+    print(f"Iterations:         {result.iterations}")
+    print(f"Samples collected:  {len(result.samples)}")
+
+    # ------------------------------------------------------------
+    # Memory consumption
+    # ------------------------------------------------------------
+
+    print("\nMEMORY CONSUMPTION")
+    print("-" * 65)
+
+    print(
+        f"Baseline RSS:       "
+        f"{result.baseline_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+    )
+
+    print(
+        f"Peak recorded RSS:  "
+        f"{result.peak_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+    )
+
+    print(
+        f"Incremental RSS:    "
+        f"{result.incremental_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+    )
+
+    print(
+        f"Final RSS:          "
+        f"{result.final_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+    )
+
+    print(
+        f"Residual RSS:       "
+        f"{result.residual_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+    )
+
+    # ------------------------------------------------------------
+    # Operation duration
+    # ------------------------------------------------------------
+
+    print("\nOPERATION DURATION")
+    print("-" * 65)
+
+    print(
+        f"Minimum:            "
+        f"{durations.minimum:.3f} ms"
+    )
+
+    print(
+        f"Maximum:            "
+        f"{durations.maximum:.3f} ms"
+    )
+
+    print(
+        f"Mean:               "
+        f"{durations.mean:.3f} ms"
+    )
+
+    print(
+        f"Median:             "
+        f"{durations.median:.3f} ms"
+    )
+
+    print(
+        f"Standard deviation: "
+        f"{durations.standard_deviation:.3f} ms"
+    )
+
+    # ------------------------------------------------------------
+    # Post-operation memory
+    # ------------------------------------------------------------
+
+    print("\nPOST-OPERATION MEMORY")
+    print("-" * 65)
+
+    print(
+        f"Minimum RSS:        "
+        f"{memory.minimum:.3f} MiB"
+    )
+
+    print(
+        f"Maximum RSS:        "
+        f"{memory.maximum:.3f} MiB"
+    )
+
+    print(
+        f"Average RSS:        "
+        f"{memory.mean:.3f} MiB"
+    )
+
+    print(
+        f"Median RSS:         "
+        f"{memory.median:.3f} MiB"
+    )
+
+    print(
+        f"Standard deviation: "
+        f"{memory.standard_deviation:.3f} MiB"
+    )
+
+    print(
+        f"Memory growth:      "
+        f"{analysis.post_operation_growth_mib:.3f} MiB"
+    )
+
+    # ------------------------------------------------------------
+    # Sampling performance
+    # ------------------------------------------------------------
+
+    print("\nSAMPLING PERFORMANCE")
+    print("-" * 65)
+
+    if sampling is not None:
+
+        print(
+            f"Intervals measured: "
+            f"{sampling.count}"
+        )
+
+        print(
+            f"Minimum interval:   "
+            f"{sampling.minimum:.3f} ms"
+        )
+
+        print(
+            f"Maximum interval:   "
+            f"{sampling.maximum:.3f} ms"
+        )
+
+        print(
+            f"Average interval:   "
+            f"{sampling.mean:.3f} ms"
+        )
+
+        print(
+            f"Median interval:    "
+            f"{sampling.median:.3f} ms"
+        )
+
+        print(
+            f"Standard deviation: "
+            f"{sampling.standard_deviation:.3f} ms"
+        )
+
+    else:
+        print(
+            "Insufficient samples for interval analysis"
+        )
+
+    print("=" * 65)
+
+
+# ================================================================
+# LAYER 5: PASSWORD SECURITY WORKLOADS
+# ================================================================
+
+
+def password_hashing_workload() -> str:
+    """Execute a password hashing operation."""
+
+    return hash_password(
+        BENCHMARK_PASSWORD
+    )
+
+
+def create_password_verification_workload(
+    stored_hash: str,
+) -> Callable[[], bool]:
+    """Create a workload for password verification."""
+
+    def verification_workload() -> bool:
+        verified = verify_password(
+            BENCHMARK_PASSWORD,
+            stored_hash,
+        )
+
+        if not verified:
+            raise RuntimeError(
+                "Benchmark password verification failed"
+            )
+
+        return verified
+
+    return verification_workload

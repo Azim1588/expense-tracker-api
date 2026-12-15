@@ -20,7 +20,7 @@ Engineering decisions are supported by automated tests, experimental measurement
 | 01 | [Expense CRUD API](01-create-expense.md) | Complete |
 | 02 | [PostgreSQL Integration](02-postgresql-integration.md) | Complete |
 | 03.1 | [User Model and Database Migration](03.1-user-model-and-migration.md) | Complete |
-| 03.2 | [Password Hashing and Security](03.2-password-security.md) | Implemented — capacity analysis pending |
+| 03.2 | [Password Hashing and Security](03.2-password-security.md) | Sequential memory benchmark complete — concurrent capacity analysis pending |
 
 ## 3. Current Application Capabilities
 
@@ -68,6 +68,8 @@ Engineering decisions are supported by automated tests, experimental measurement
 - Speedup and scaling efficiency analysis.
 - Repeated benchmark experiments.
 - Evidence-based preliminary concurrency recommendations.
+- Sequential process RSS measurements for hashing and verification.
+- Memory benchmark tests and statement coverage.
 
 Authentication endpoints, JWT token management, and production concurrency enforcement are not yet implemented.
 
@@ -77,10 +79,12 @@ Authentication endpoints, JWT token management, and production concurrency enfor
 
 | Metric | Result |
 |---|---|
-| Automated tests | 68 passed |
+| Automated tests | 152 passed |
 | Failed tests | 0 |
 | Password security tests | 28 passed |
-| Latest statement coverage | Pending verification |
+| Sequential memory benchmark tests | 84 passed |
+| Memory benchmark module statement coverage | 100% (183/183 statements) |
+| Latest local full-suite execution time | 16.22 seconds |
 | Latest migration revision | 5bb9ce684d09 |
 
 ### 4.2 Password Security Benchmarking
@@ -94,7 +98,8 @@ Authentication endpoints, JWT token management, and production concurrency enfor
 | Total measured operations | 3,600 |
 | Benchmark engine validation | Passed |
 | Preliminary concurrency candidate | 4 workers |
-| Memory consumption analysis | Pending |
+| Sequential memory benchmarking | Complete; [report](../benchmarks/03.2-password-memory-benchmark.md) |
+| Concurrent memory analysis | Pending |
 | Production capacity validation | Pending |
 
 The preliminary concurrency candidate is based on local experimental measurements and does not represent a validated production limit.
@@ -104,7 +109,8 @@ The preliminary concurrency candidate is based on local experimental measurement
 | Experiment | Documentation | Status |
 |---|---|---|
 | Password security benchmarking | [Performance Benchmark Report](../benchmarks/03.2-password-security-benchmark.md) | Complete |
-| Memory consumption analysis | Planned | Pending |
+| Sequential password memory benchmarking | [Sequential Memory Benchmark Report](../benchmarks/03.2-password-memory-benchmark.md) | Complete |
+| Concurrent memory consumption analysis | Planned | Pending |
 | Production capacity planning | Planned | Pending |
 
 ### 5.1 Raw Benchmark Evidence
@@ -113,11 +119,21 @@ The preliminary concurrency candidate is based on local experimental measurement
 - [Concurrent Benchmark Run 02](../../benchmarks/results/concurrent-run-02.txt)
 - [Concurrent Benchmark Run 03](../../benchmarks/results/concurrent-run-03.txt)
 
+### 5.1.1 Sequential Memory Evidence
+
+- [Hashing, 10 operations](../../benchmarks/results/memory-sequential-hashing-10.txt)
+- [Verification, 10 operations](../../benchmarks/results/memory-sequential-verification-10.txt)
+- [Hashing, 100 operations](../../benchmarks/results/memory-sequential-hashing-100.txt)
+- [Verification, 100 operations](../../benchmarks/results/memory-sequential-verification-100.txt)
+- [Instrumentation control, 100 operations](../../benchmarks/results/memory-sequential-control-100.txt)
+
 ### 5.2 Experimental Implementation
 
 - [Password Security Module](../../security.py)
 - [Password Security Tests](../../tests/test_security.py)
 - [Benchmark Implementation](../../benchmarks/benchmark_password_security.py)
+- [Sequential Memory Benchmark Implementation](../../benchmarks/benchmark_password_memory.py)
+- [Sequential Memory Benchmark Tests](../../tests/test_password_memory_benchmark.py)
 - [Password Security Experiments](../../experiments/password_security/)
 
 ### 5.3 Supporting Evidence
@@ -177,11 +193,13 @@ Expense_Tracker_Backend/
 ├── alembic/
 ├── benchmarks/
 │   ├── benchmark_password_security.py
+│   ├── benchmark_password_memory.py
 │   └── results/
 ├── experiments/
 │   └── password_security/
 ├── tests/
-│   └── test_security.py
+│   ├── test_security.py
+│   └── test_password_memory_benchmark.py
 ├── docs/
 │   ├── implementation/
 │   ├── benchmarks/
@@ -197,8 +215,8 @@ Expense_Tracker_Backend/
 
 The next learning milestone is:
 
-**Lesson 03.2.1.7.5 — Memory and Capacity Planning**
+**MEM-04 — Concurrent Password Memory Benchmarking**
 
-The next experimental phase will evaluate memory consumption, CPU utilization, concurrent resource requirements, and preliminary infrastructure capacity.
+Sequential password memory measurement is complete. The next experiment will measure overlapping password operations; **MEM-05 — Infrastructure Capacity Planning** follows after concurrent measurements.
 
 Production capacity decisions will be based on measured evidence rather than assumptions.

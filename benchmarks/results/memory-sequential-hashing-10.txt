@@ -1,0 +1,55 @@
+=================================================================
+SEQUENTIAL MEMORY BENCHMARK
+=================================================================
+Workload:           MEM-03A: Sequential password hashing
+Iterations:         10
+Samples collected:  64
+
+MEMORY CONSUMPTION
+-----------------------------------------------------------------
+Baseline RSS:       25.82 MiB
+Peak recorded RSS:  90.04 MiB
+Incremental RSS:    64.22 MiB
+Final RSS:          25.94 MiB
+Residual RSS:       0.12 MiB
+
+OPERATION DURATION
+-----------------------------------------------------------------
+Minimum:            70.071 ms
+Maximum:            99.996 ms
+Mean:               81.689 ms
+Median:             76.473 ms
+Standard deviation: 11.042 ms
+
+POST-OPERATION MEMORY
+-----------------------------------------------------------------
+Minimum RSS:        25.953 MiB
+Maximum RSS:        25.965 MiB
+Average RSS:        25.959 MiB
+Median RSS:         25.959 MiB
+Standard deviation: 0.005 MiB
+Memory growth:      0.012 MiB
+
+SAMPLING PERFORMANCE
+-----------------------------------------------------------------
+Intervals measured: 63
+Minimum interval:   3.805 ms
+Maximum interval:   17.232 ms
+Average interval:   12.811 ms
+Median interval:    15.427 ms
+Standard deviation: 3.822 ms
+=================================================================
+
+INDIVIDUAL OPERATION MEASUREMENTS
+-----------------------------------------------------------------------------------------------
+Iteration 01 | Duration:   83.563 ms | Before:   25.871 MiB | After:   25.953 MiB | Change:  +0.082 MiB
+Iteration 02 | Duration:   77.689 ms | Before:   25.953 MiB | After:   25.953 MiB | Change:  +0.000 MiB
+Iteration 03 | Duration:   72.560 ms | Before:   25.953 MiB | After:   25.953 MiB | Change:  +0.000 MiB
+Iteration 04 | Duration:   70.071 ms | Before:   25.953 MiB | After:   25.957 MiB | Change:  +0.004 MiB
+Iteration 05 | Duration:   73.879 ms | Before:   25.957 MiB | After:   25.957 MiB | Change:  +0.000 MiB
+Iteration 06 | Duration:   71.644 ms | Before:   25.957 MiB | After:   25.961 MiB | Change:  +0.004 MiB
+Iteration 07 | Duration:   75.256 ms | Before:   25.961 MiB | After:   25.965 MiB | Change:  +0.004 MiB
+Iteration 08 | Duration:   92.457 ms | Before:   25.965 MiB | After:   25.965 MiB | Change:  +0.000 MiB
+Iteration 09 | Duration:   99.775 ms | Before:   25.965 MiB | After:   25.965 MiB | Change:  +0.000 MiB
+Iteration 10 | Duration:   99.996 ms | Before:   25.965 MiB | After:   25.965 MiB | Change:  +0.000 MiB
+===============================================================================================

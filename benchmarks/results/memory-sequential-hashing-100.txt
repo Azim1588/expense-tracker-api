@@ -1,0 +1,145 @@
+=================================================================
+SEQUENTIAL MEMORY BENCHMARK
+=================================================================
+Workload:           MEM-03C: Sustained sequential password hashing
+Iterations:         100
+Samples collected:  589
+
+MEMORY CONSUMPTION
+-----------------------------------------------------------------
+Baseline RSS:       25.69 MiB
+Peak recorded RSS:  89.98 MiB
+Incremental RSS:    64.30 MiB
+Final RSS:          25.89 MiB
+Residual RSS:       0.20 MiB
+
+OPERATION DURATION
+-----------------------------------------------------------------
+Minimum:            61.180 ms
+Maximum:            143.445 ms
+Mean:               83.481 ms
+Median:             80.947 ms
+Standard deviation: 18.338 ms
+
+POST-OPERATION MEMORY
+-----------------------------------------------------------------
+Minimum RSS:        25.824 MiB
+Maximum RSS:        25.910 MiB
+Average RSS:        25.866 MiB
+Median RSS:         25.871 MiB
+Standard deviation: 0.027 MiB
+Memory growth:      0.086 MiB
+
+SAMPLING PERFORMANCE
+-----------------------------------------------------------------
+Intervals measured: 588
+Minimum interval:   1.209 ms
+Maximum interval:   24.284 ms
+Average interval:   14.198 ms
+Median interval:    15.703 ms
+Standard deviation: 3.383 ms
+=================================================================
+
+INDIVIDUAL OPERATION MEASUREMENTS
+-----------------------------------------------------------------------------------------------
+Iteration 001 | Duration:   93.529 ms | Before:   25.738 MiB | After:   25.824 MiB | Change:  +0.086 MiB
+Iteration 002 | Duration:   69.880 ms | Before:   25.824 MiB | After:   25.824 MiB | Change:  +0.000 MiB
+Iteration 003 | Duration:   66.683 ms | Before:   25.824 MiB | After:   25.824 MiB | Change:  +0.000 MiB
+Iteration 004 | Duration:   68.044 ms | Before:   25.824 MiB | After:   25.828 MiB | Change:  +0.004 MiB
+Iteration 005 | Duration:   78.258 ms | Before:   25.828 MiB | After:   25.828 MiB | Change:  +0.000 MiB
+Iteration 006 | Duration:   83.670 ms | Before:   25.828 MiB | After:   25.832 MiB | Change:  +0.004 MiB
+Iteration 007 | Duration:   79.659 ms | Before:   25.832 MiB | After:   25.832 MiB | Change:  +0.000 MiB
+Iteration 008 | Duration:   80.892 ms | Before:   25.832 MiB | After:   25.832 MiB | Change:  +0.000 MiB
+Iteration 009 | Duration:  143.445 ms | Before:   25.832 MiB | After:   25.832 MiB | Change:  +0.000 MiB
+Iteration 010 | Duration:   84.921 ms | Before:   25.832 MiB | After:   25.832 MiB | Change:  +0.000 MiB
+Iteration 011 | Duration:   71.624 ms | Before:   25.832 MiB | After:   25.832 MiB | Change:  +0.000 MiB
+Iteration 012 | Duration:   71.922 ms | Before:   25.832 MiB | After:   25.836 MiB | Change:  +0.004 MiB
+Iteration 013 | Duration:   73.302 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 014 | Duration:   76.134 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 015 | Duration:  102.858 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 016 | Duration:   70.347 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 017 | Duration:   81.002 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 018 | Duration:   63.751 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 019 | Duration:   65.087 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 020 | Duration:   63.212 ms | Before:   25.836 MiB | After:   25.836 MiB | Change:  +0.000 MiB
+Iteration 021 | Duration:   61.635 ms | Before:   25.836 MiB | After:   25.840 MiB | Change:  +0.004 MiB
+Iteration 022 | Duration:   63.588 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 023 | Duration:   62.074 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 024 | Duration:   62.188 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 025 | Duration:   64.110 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 026 | Duration:   61.242 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 027 | Duration:   64.100 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 028 | Duration:   63.733 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 029 | Duration:   61.190 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 030 | Duration:   61.180 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 031 | Duration:   65.790 ms | Before:   25.840 MiB | After:   25.840 MiB | Change:  +0.000 MiB
+Iteration 032 | Duration:   63.877 ms | Before:   25.840 MiB | After:   25.844 MiB | Change:  +0.004 MiB
+Iteration 033 | Duration:   65.094 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 034 | Duration:   64.292 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 035 | Duration:   65.336 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 036 | Duration:   62.443 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 037 | Duration:   62.272 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 038 | Duration:   62.668 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 039 | Duration:   61.805 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 040 | Duration:   63.498 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 041 | Duration:   64.064 ms | Before:   25.844 MiB | After:   25.844 MiB | Change:  +0.000 MiB
+Iteration 042 | Duration:   77.610 ms | Before:   25.844 MiB | After:   25.848 MiB | Change:  +0.004 MiB
+Iteration 043 | Duration:   92.405 ms | Before:   25.848 MiB | After:   25.859 MiB | Change:  +0.012 MiB
+Iteration 044 | Duration:  118.317 ms | Before:   25.859 MiB | After:   25.859 MiB | Change:  +0.000 MiB
+Iteration 045 | Duration:  112.422 ms | Before:   25.859 MiB | After:   25.863 MiB | Change:  +0.004 MiB
+Iteration 046 | Duration:   86.333 ms | Before:   25.863 MiB | After:   25.863 MiB | Change:  +0.000 MiB
+Iteration 047 | Duration:   80.304 ms | Before:   25.863 MiB | After:   25.863 MiB | Change:  +0.000 MiB
+Iteration 048 | Duration:   78.920 ms | Before:   25.863 MiB | After:   25.863 MiB | Change:  +0.000 MiB
+Iteration 049 | Duration:   73.588 ms | Before:   25.867 MiB | After:   25.871 MiB | Change:  +0.004 MiB
+Iteration 050 | Duration:   74.656 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 051 | Duration:   74.019 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 052 | Duration:   72.135 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 053 | Duration:   78.967 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 054 | Duration:   77.359 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 055 | Duration:   76.626 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 056 | Duration:   74.808 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 057 | Duration:   75.336 ms | Before:   25.871 MiB | After:   25.871 MiB | Change:  +0.000 MiB
+Iteration 058 | Duration:   79.401 ms | Before:   25.871 MiB | After:   25.875 MiB | Change:  +0.004 MiB
+Iteration 059 | Duration:   75.517 ms | Before:   25.875 MiB | After:   25.875 MiB | Change:  +0.000 MiB
+Iteration 060 | Duration:   72.876 ms | Before:   25.875 MiB | After:   25.879 MiB | Change:  +0.004 MiB
+Iteration 061 | Duration:   85.154 ms | Before:   25.879 MiB | After:   25.879 MiB | Change:  +0.000 MiB
+Iteration 062 | Duration:   88.611 ms | Before:   25.879 MiB | After:   25.879 MiB | Change:  +0.000 MiB
+Iteration 063 | Duration:   87.079 ms | Before:   25.879 MiB | After:   25.879 MiB | Change:  +0.000 MiB
+Iteration 064 | Duration:   89.960 ms | Before:   25.879 MiB | After:   25.879 MiB | Change:  +0.000 MiB
+Iteration 065 | Duration:   86.782 ms | Before:   25.879 MiB | After:   25.879 MiB | Change:  +0.000 MiB
+Iteration 066 | Duration:  126.644 ms | Before:   25.879 MiB | After:   25.883 MiB | Change:  +0.004 MiB
+Iteration 067 | Duration:  118.505 ms | Before:   25.883 MiB | After:   25.883 MiB | Change:  +0.000 MiB
+Iteration 068 | Duration:   98.560 ms | Before:   25.883 MiB | After:   25.883 MiB | Change:  +0.000 MiB
+Iteration 069 | Duration:   93.447 ms | Before:   25.883 MiB | After:   25.883 MiB | Change:  +0.000 MiB
+Iteration 070 | Duration:  110.299 ms | Before:   25.883 MiB | After:   25.883 MiB | Change:  +0.000 MiB
+Iteration 071 | Duration:   98.102 ms | Before:   25.883 MiB | After:   25.883 MiB | Change:  +0.000 MiB
+Iteration 072 | Duration:   99.300 ms | Before:   25.883 MiB | After:   25.891 MiB | Change:  +0.008 MiB
+Iteration 073 | Duration:  108.501 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 074 | Duration:   94.241 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 075 | Duration:   89.687 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 076 | Duration:  104.270 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 077 | Duration:   89.391 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 078 | Duration:   87.372 ms | Before:   25.891 MiB | After:   25.891 MiB | Change:  +0.000 MiB
+Iteration 079 | Duration:   85.482 ms | Before:   25.891 MiB | After:   25.895 MiB | Change:  +0.004 MiB
+Iteration 080 | Duration:   86.371 ms | Before:   25.895 MiB | After:   25.895 MiB | Change:  +0.000 MiB
+Iteration 081 | Duration:   82.908 ms | Before:   25.895 MiB | After:   25.895 MiB | Change:  +0.000 MiB
+Iteration 082 | Duration:  101.889 ms | Before:   25.895 MiB | After:   25.895 MiB | Change:  +0.000 MiB
+Iteration 083 | Duration:  123.753 ms | Before:   25.895 MiB | After:   25.898 MiB | Change:  +0.004 MiB
+Iteration 084 | Duration:  126.461 ms | Before:   25.898 MiB | After:   25.898 MiB | Change:  +0.000 MiB
+Iteration 085 | Duration:  105.209 ms | Before:   25.898 MiB | After:   25.898 MiB | Change:  +0.000 MiB
+Iteration 086 | Duration:  114.987 ms | Before:   25.898 MiB | After:   25.902 MiB | Change:  +0.004 MiB
+Iteration 087 | Duration:  142.802 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 088 | Duration:   90.916 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 089 | Duration:   91.376 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 090 | Duration:   94.673 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 091 | Duration:   94.755 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 092 | Duration:   90.661 ms | Before:   25.902 MiB | After:   25.902 MiB | Change:  +0.000 MiB
+Iteration 093 | Duration:   86.653 ms | Before:   25.902 MiB | After:   25.906 MiB | Change:  +0.004 MiB
+Iteration 094 | Duration:   85.786 ms | Before:   25.906 MiB | After:   25.906 MiB | Change:  +0.000 MiB
+Iteration 095 | Duration:   86.252 ms | Before:   25.906 MiB | After:   25.906 MiB | Change:  +0.000 MiB
+Iteration 096 | Duration:   86.074 ms | Before:   25.906 MiB | After:   25.910 MiB | Change:  +0.004 MiB
+Iteration 097 | Duration:   91.368 ms | Before:   25.910 MiB | After:   25.910 MiB | Change:  +0.000 MiB
+Iteration 098 | Duration:   87.028 ms | Before:   25.910 MiB | After:   25.910 MiB | Change:  +0.000 MiB
+Iteration 099 | Duration:   85.083 ms | Before:   25.910 MiB | After:   25.910 MiB | Change:  +0.000 MiB
+Iteration 100 | Duration:   85.668 ms | Before:   25.910 MiB | After:   25.910 MiB | Change:  +0.000 MiB
+===============================================================================================
