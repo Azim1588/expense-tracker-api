@@ -1,17 +1,24 @@
 """Memory consumption benchmarks for password security operations."""
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 import math
 import os
+import platform
 import statistics
+import sys
 import threading
 import time
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from pathlib import Path
 
 import psutil
+import security as benchmark_security
 from security import (
     hash_password,
     verify_password,
@@ -1638,170 +1645,132 @@ def estimate_required_memory(
 # ================================================================
 
 
+def format_sequential_report(
+    result: SequentialBenchmarkResult,
+    analysis: SequentialBenchmarkAnalysis,
+) -> str:
+    """Return the sequential memory benchmark report."""
+
+    durations = analysis.duration_statistics
+    sampling = analysis.sampling_statistics
+    memory = analysis.post_operation_rss_statistics
+    lines = [
+        "=" * 65,
+        "SEQUENTIAL MEMORY BENCHMARK",
+        "=" * 65,
+        f"Workload:           {result.workload_name}",
+        f"Iterations:         {result.iterations}",
+        f"Samples collected:  {len(result.samples)}",
+    ]
+
+    # ------------------------------------------------------------
+    # Memory consumption
+    # ------------------------------------------------------------
+
+    lines.extend([
+        "",
+        "MEMORY CONSUMPTION",
+        "-" * 65,
+        (
+            f"Baseline RSS:       "
+            f"{result.baseline_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+        ),
+        (
+            f"Peak recorded RSS:  "
+            f"{result.peak_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+        ),
+        (
+            f"Incremental RSS:    "
+            f"{result.incremental_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+        ),
+        (
+            f"Final RSS:          "
+            f"{result.final_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+        ),
+        (
+            f"Residual RSS:       "
+            f"{result.residual_rss_bytes / BYTES_PER_MIB:.2f} MiB"
+        ),
+    ])
+
+    # ------------------------------------------------------------
+    # Operation duration
+    # ------------------------------------------------------------
+
+    lines.extend([
+        "",
+        "OPERATION DURATION",
+        "-" * 65,
+        f"Minimum:            {durations.minimum:.3f} ms",
+        f"Maximum:            {durations.maximum:.3f} ms",
+        f"Mean:               {durations.mean:.3f} ms",
+        f"Median:             {durations.median:.3f} ms",
+        (
+            f"Standard deviation: "
+            f"{durations.standard_deviation:.3f} ms"
+        ),
+    ])
+
+    # ------------------------------------------------------------
+    # Post-operation memory
+    # ------------------------------------------------------------
+
+    lines.extend([
+        "",
+        "POST-OPERATION MEMORY",
+        "-" * 65,
+        f"Minimum RSS:        {memory.minimum:.3f} MiB",
+        f"Maximum RSS:        {memory.maximum:.3f} MiB",
+        f"Average RSS:        {memory.mean:.3f} MiB",
+        f"Median RSS:         {memory.median:.3f} MiB",
+        (
+            f"Standard deviation: "
+            f"{memory.standard_deviation:.3f} MiB"
+        ),
+        (
+            f"Memory growth:      "
+            f"{analysis.post_operation_growth_mib:.3f} MiB"
+        ),
+    ])
+
+    # ------------------------------------------------------------
+    # Sampling performance
+    # ------------------------------------------------------------
+
+    lines.extend([
+        "",
+        "SAMPLING PERFORMANCE",
+        "-" * 65,
+    ])
+
+    if sampling is not None:
+        lines.extend([
+            f"Intervals measured: {sampling.count}",
+            f"Minimum interval:   {sampling.minimum:.3f} ms",
+            f"Maximum interval:   {sampling.maximum:.3f} ms",
+            f"Average interval:   {sampling.mean:.3f} ms",
+            f"Median interval:    {sampling.median:.3f} ms",
+            (
+                f"Standard deviation: "
+                f"{sampling.standard_deviation:.3f} ms"
+            ),
+        ])
+    else:
+        lines.append(
+            "Insufficient samples for interval analysis"
+        )
+
+    lines.append("=" * 65)
+    return "\n".join(lines)
+
+
 def print_sequential_report(
     result: SequentialBenchmarkResult,
     analysis: SequentialBenchmarkAnalysis,
 ) -> None:
     """Print sequential memory benchmark results."""
 
-    durations = analysis.duration_statistics
-    sampling = analysis.sampling_statistics
-    memory = analysis.post_operation_rss_statistics
-
-    print("=" * 65)
-    print("SEQUENTIAL MEMORY BENCHMARK")
-    print("=" * 65)
-
-    print(f"Workload:           {result.workload_name}")
-    print(f"Iterations:         {result.iterations}")
-    print(f"Samples collected:  {len(result.samples)}")
-
-    # ------------------------------------------------------------
-    # Memory consumption
-    # ------------------------------------------------------------
-
-    print("\nMEMORY CONSUMPTION")
-    print("-" * 65)
-
-    print(
-        f"Baseline RSS:       "
-        f"{result.baseline_rss_bytes / BYTES_PER_MIB:.2f} MiB"
-    )
-
-    print(
-        f"Peak recorded RSS:  "
-        f"{result.peak_rss_bytes / BYTES_PER_MIB:.2f} MiB"
-    )
-
-    print(
-        f"Incremental RSS:    "
-        f"{result.incremental_rss_bytes / BYTES_PER_MIB:.2f} MiB"
-    )
-
-    print(
-        f"Final RSS:          "
-        f"{result.final_rss_bytes / BYTES_PER_MIB:.2f} MiB"
-    )
-
-    print(
-        f"Residual RSS:       "
-        f"{result.residual_rss_bytes / BYTES_PER_MIB:.2f} MiB"
-    )
-
-    # ------------------------------------------------------------
-    # Operation duration
-    # ------------------------------------------------------------
-
-    print("\nOPERATION DURATION")
-    print("-" * 65)
-
-    print(
-        f"Minimum:            "
-        f"{durations.minimum:.3f} ms"
-    )
-
-    print(
-        f"Maximum:            "
-        f"{durations.maximum:.3f} ms"
-    )
-
-    print(
-        f"Mean:               "
-        f"{durations.mean:.3f} ms"
-    )
-
-    print(
-        f"Median:             "
-        f"{durations.median:.3f} ms"
-    )
-
-    print(
-        f"Standard deviation: "
-        f"{durations.standard_deviation:.3f} ms"
-    )
-
-    # ------------------------------------------------------------
-    # Post-operation memory
-    # ------------------------------------------------------------
-
-    print("\nPOST-OPERATION MEMORY")
-    print("-" * 65)
-
-    print(
-        f"Minimum RSS:        "
-        f"{memory.minimum:.3f} MiB"
-    )
-
-    print(
-        f"Maximum RSS:        "
-        f"{memory.maximum:.3f} MiB"
-    )
-
-    print(
-        f"Average RSS:        "
-        f"{memory.mean:.3f} MiB"
-    )
-
-    print(
-        f"Median RSS:         "
-        f"{memory.median:.3f} MiB"
-    )
-
-    print(
-        f"Standard deviation: "
-        f"{memory.standard_deviation:.3f} MiB"
-    )
-
-    print(
-        f"Memory growth:      "
-        f"{analysis.post_operation_growth_mib:.3f} MiB"
-    )
-
-    # ------------------------------------------------------------
-    # Sampling performance
-    # ------------------------------------------------------------
-
-    print("\nSAMPLING PERFORMANCE")
-    print("-" * 65)
-
-    if sampling is not None:
-
-        print(
-            f"Intervals measured: "
-            f"{sampling.count}"
-        )
-
-        print(
-            f"Minimum interval:   "
-            f"{sampling.minimum:.3f} ms"
-        )
-
-        print(
-            f"Maximum interval:   "
-            f"{sampling.maximum:.3f} ms"
-        )
-
-        print(
-            f"Average interval:   "
-            f"{sampling.mean:.3f} ms"
-        )
-
-        print(
-            f"Median interval:    "
-            f"{sampling.median:.3f} ms"
-        )
-
-        print(
-            f"Standard deviation: "
-            f"{sampling.standard_deviation:.3f} ms"
-        )
-
-    else:
-        print(
-            "Insufficient samples for interval analysis"
-        )
-
-    print("=" * 65)
+    print(format_sequential_report(result, analysis))
 
 
 def _append_report_statistics(
@@ -2037,10 +2006,9 @@ def format_concurrent_report(
             "",
             "REPRODUCIBILITY METADATA",
             (
-                "  Result models do not capture configured sampling/recovery "
-                "intervals, experiment timestamps, Argon2 parameters, OS, "
-                "or hardware. CLI integration should capture these explicitly; "
-                "this report does not infer them."
+                "  Result models contain measured observations. Execution "
+                "configuration and environment metadata are supplied "
+                "separately when available."
             ),
         ]
     )
@@ -2184,6 +2152,857 @@ def print_memory_requirement_report(
     print(format_memory_requirement_report(estimate))
 
 
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            "Value must be an integer."
+        ) from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError(
+            "Value must be greater than zero."
+        )
+    return parsed
+
+
+def _nonnegative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            "Value must be an integer."
+        ) from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError(
+            "Value must be nonnegative."
+        )
+    return parsed
+
+
+def _positive_finite_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            "Value must be a number."
+        ) from exc
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError(
+            "Value must be finite and greater than zero."
+        )
+    return parsed
+
+
+def _nonnegative_finite_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            "Value must be a number."
+        ) from exc
+    if not math.isfinite(parsed) or parsed < 0:
+        raise argparse.ArgumentTypeError(
+            "Value must be finite and nonnegative."
+        )
+    return parsed
+
+
+def _reserve_fraction(value: str) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise argparse.ArgumentTypeError(
+            "Reserve fraction must be a number."
+        ) from exc
+    if not math.isfinite(parsed) or parsed < 0 or parsed >= 1:
+        raise argparse.ArgumentTypeError(
+            "Reserve fraction must be finite and in [0, 1)."
+        )
+    return parsed
+
+
+def _add_sequential_arguments(
+    parser: argparse.ArgumentParser,
+) -> None:
+    parser.add_argument(
+        "--workload",
+        choices=("hashing", "verification"),
+        default="hashing",
+        help="Workload type. Default: hashing.",
+    )
+    parser.add_argument(
+        "--iterations",
+        type=_positive_int,
+        default=10,
+        help="Positive sequential operation count. Default: 10.",
+    )
+    parser.add_argument(
+        "--interval-seconds",
+        type=_positive_finite_float,
+        default=0.001,
+        help="Configured memory sampling interval in seconds. Default: 0.001.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional UTF-8 report destination.",
+    )
+
+
+def _add_concurrent_arguments(
+    parser: argparse.ArgumentParser,
+) -> None:
+    parser.add_argument(
+        "--workload",
+        choices=("hashing", "verification"),
+        default="hashing",
+        help="Workload type. Default: hashing.",
+    )
+    parser.add_argument(
+        "--workers",
+        type=_positive_int,
+        default=1,
+        help="Positive worker count. Default: 1.",
+    )
+    parser.add_argument(
+        "--batches",
+        type=_positive_int,
+        default=1,
+        help="Positive batch count. Default: 1.",
+    )
+    parser.add_argument(
+        "--recovery-seconds",
+        type=_nonnegative_finite_float,
+        default=0.5,
+        help="Finite nonnegative recovery interval in seconds. Default: 0.5.",
+    )
+    parser.add_argument(
+        "--interval-seconds",
+        type=_positive_finite_float,
+        default=0.001,
+        help="Configured memory sampling interval in seconds. Default: 0.001.",
+    )
+    parser.add_argument(
+        "--barrier-timeout-seconds",
+        type=_positive_finite_float,
+        default=10.0,
+        help="Positive worker barrier timeout in seconds. Default: 10.",
+    )
+    parser.add_argument(
+        "--estimated-memory-per-worker",
+        type=_positive_finite_float,
+        default=65.0,
+        help="Advisory MiB estimate per worker. Default: 65.",
+    )
+    parser.add_argument(
+        "--minimum-available-memory",
+        type=_nonnegative_finite_float,
+        default=512.0,
+        help="Advisory available-memory reserve in MiB. Default: 512.",
+    )
+    parser.add_argument(
+        "--expected-memory-per-worker",
+        type=_positive_finite_float,
+        default=64.0,
+        help="Theoretical MiB used for analysis. Default: 64.",
+    )
+    parser.add_argument(
+        "--batch-details",
+        action="store_true",
+        default=False,
+        help="Include one row for every measured batch.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional UTF-8 report destination.",
+    )
+
+
+def _add_capacity_arguments(
+    parser: argparse.ArgumentParser,
+) -> None:
+    parser.add_argument(
+        "--container-memory",
+        type=_positive_finite_float,
+        required=True,
+        help="Container memory limit in MiB.",
+    )
+    parser.add_argument(
+        "--baseline-memory",
+        type=_nonnegative_finite_float,
+        required=True,
+        help="Application baseline memory in MiB.",
+    )
+    parser.add_argument(
+        "--memory-per-operation",
+        type=_positive_finite_float,
+        default=65.0,
+        help="Modeled memory per operation in MiB. Default: 65.",
+    )
+    parser.add_argument(
+        "--reserve-fraction",
+        type=_reserve_fraction,
+        default=0.25,
+        help="Unitless reserve fraction in [0, 1). Default: 0.25.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional UTF-8 report destination.",
+    )
+
+
+def _add_requirement_arguments(
+    parser: argparse.ArgumentParser,
+) -> None:
+    parser.add_argument(
+        "--desired-operations",
+        type=_nonnegative_int,
+        required=True,
+        help="Desired whole-operation concurrency.",
+    )
+    parser.add_argument(
+        "--baseline-memory",
+        type=_nonnegative_finite_float,
+        required=True,
+        help="Application baseline memory in MiB.",
+    )
+    parser.add_argument(
+        "--memory-per-operation",
+        type=_positive_finite_float,
+        default=65.0,
+        help="Modeled memory per operation in MiB. Default: 65.",
+    )
+    parser.add_argument(
+        "--reserve-fraction",
+        type=_reserve_fraction,
+        default=0.25,
+        help="Unitless reserve fraction in [0, 1). Default: 0.25.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional UTF-8 report destination.",
+    )
+
+
+def build_argument_parser() -> argparse.ArgumentParser:
+    """Build the password memory benchmark command-line parser."""
+
+    parser = argparse.ArgumentParser(
+        description=(
+            "Password memory benchmark: sequential execution, concurrent "
+            "execution, forward capacity planning, or reverse requirements."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  python -m benchmarks.benchmark_password_memory sequential "
+            "--iterations 10\n"
+            "  python -m benchmarks.benchmark_password_memory concurrent "
+            "--workers 4 --batches 10\n"
+            "  python -m benchmarks.benchmark_password_memory capacity "
+            "--container-memory 2048 --baseline-memory 150\n"
+            "  python -m benchmarks.benchmark_password_memory requirement "
+            "--desired-operations 32 --baseline-memory 150"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
+
+    parser.add_argument(
+        "--mode",
+        choices=("sequential", "concurrent", "capacity", "requirement"),
+        default=None,
+        help="Explicit mode alternative to subcommands.",
+    )
+
+    suppressed = argparse.SUPPRESS
+    parser.add_argument("--workload", choices=("hashing", "verification"), default=suppressed)
+    parser.add_argument("--iterations", type=_positive_int, default=suppressed)
+    parser.add_argument("--workers", type=_positive_int, default=suppressed)
+    parser.add_argument("--batches", type=_positive_int, default=suppressed)
+    parser.add_argument("--recovery-seconds", type=_nonnegative_finite_float, default=suppressed)
+    parser.add_argument("--interval-seconds", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--barrier-timeout-seconds", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--estimated-memory-per-worker", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--minimum-available-memory", type=_nonnegative_finite_float, default=suppressed)
+    parser.add_argument("--expected-memory-per-worker", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--batch-details", action="store_true", default=suppressed)
+    parser.add_argument("--container-memory", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--baseline-memory", type=_nonnegative_finite_float, default=suppressed)
+    parser.add_argument("--memory-per-operation", type=_positive_finite_float, default=suppressed)
+    parser.add_argument("--reserve-fraction", type=_reserve_fraction, default=suppressed)
+    parser.add_argument("--desired-operations", type=_nonnegative_int, default=suppressed)
+    parser.add_argument("--output", type=Path, default=suppressed)
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        metavar="{sequential,concurrent,capacity,requirement}",
+    )
+    sequential_parser = subparsers.add_parser(
+        "sequential",
+        help="Run a sequential password memory benchmark.",
+    )
+    sequential_parser.set_defaults(mode="sequential")
+    _add_sequential_arguments(sequential_parser)
+
+    concurrent_parser = subparsers.add_parser(
+        "concurrent",
+        help="Run one or more concurrent password memory batches.",
+    )
+    concurrent_parser.set_defaults(mode="concurrent")
+    _add_concurrent_arguments(concurrent_parser)
+
+    capacity_parser = subparsers.add_parser(
+        "capacity",
+        help="Calculate forward memory-limited modeled concurrency.",
+    )
+    capacity_parser.set_defaults(mode="capacity")
+    _add_capacity_arguments(capacity_parser)
+
+    requirement_parser = subparsers.add_parser(
+        "requirement",
+        help="Calculate a reverse modeled container memory requirement.",
+    )
+    requirement_parser.set_defaults(mode="requirement")
+    _add_requirement_arguments(requirement_parser)
+
+    return parser
+
+
+def _utc_timestamp() -> str:
+    return datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+
+def _installed_package_version(
+    distribution_name: str,
+) -> str:
+    try:
+        return version(distribution_name)
+    except PackageNotFoundError:
+        return "not installed"
+
+
+def _argon2_configuration() -> dict[str, str]:
+    hasher = getattr(
+        benchmark_security,
+        "_password_hasher",
+        None,
+    )
+    if hasher is None:
+        return {}
+
+    memory_cost = getattr(hasher, "memory_cost", None)
+    memory_mib: str | None = None
+    if isinstance(memory_cost, int):
+        memory_mib = f"{memory_cost / 1024:.2f}"
+
+    argon2_type = getattr(hasher, "type", None)
+    type_name = (
+        getattr(argon2_type, "name", None)
+        if argon2_type is not None
+        else None
+    )
+    if type_name is None and argon2_type is not None:
+        type_name = str(argon2_type).rsplit(".", maxsplit=1)[-1]
+
+    configuration: dict[str, str] = {}
+    for name, field in (
+        ("time_cost", "time_cost"),
+        ("memory_cost_kib", "memory_cost"),
+        ("parallelism", "parallelism"),
+        ("hash_len", "hash_len"),
+        ("salt_len", "salt_len"),
+    ):
+        value = getattr(hasher, field, None)
+        if value is not None:
+            configuration[name] = str(value)
+    if memory_mib is not None:
+        configuration["memory_cost_mib"] = memory_mib
+    if type_name is not None:
+        configuration["type"] = str(type_name)
+    return configuration
+
+
+def _collect_workload_metadata(
+    *,
+    experiment_start: str,
+    experiment_completion: str,
+    before_virtual_memory: object,
+    mode: str,
+    args: argparse.Namespace,
+) -> dict[str, str]:
+    available_cpu_count = None
+    process_cpu_count = getattr(os, "process_cpu_count", None)
+    if callable(process_cpu_count):
+        try:
+            available_cpu_count = process_cpu_count()
+        except (AttributeError, OSError):
+            available_cpu_count = None
+
+    total_memory = getattr(before_virtual_memory, "total", 0)
+    available_memory = getattr(before_virtual_memory, "available", 0)
+    total_memory_mib = total_memory / BYTES_PER_MIB
+    available_memory_mib = available_memory / BYTES_PER_MIB
+
+    argon2 = _argon2_configuration()
+    metadata = {
+        "UTC experiment start": experiment_start,
+        "UTC experiment completion": experiment_completion,
+        "Python version": platform.python_version(),
+        "Operating system": platform.platform(),
+        "Machine architecture": platform.machine(),
+        "Logical CPU count": str(os.cpu_count()),
+        "Available CPU count": (
+            str(available_cpu_count)
+            if available_cpu_count is not None
+            else "unavailable"
+        ),
+        "Total host memory": f"{total_memory_mib:.2f} MiB",
+        "Available host memory before execution": (
+            f"{available_memory_mib:.2f} MiB"
+        ),
+        "Argon2-cffi version": _installed_package_version("argon2-cffi"),
+        "psutil version": _installed_package_version("psutil"),
+        "Actual workload mode": mode,
+        "Configured sampling interval": (
+            f"{getattr(args, 'interval_seconds', 0.001):.6f} seconds"
+        ),
+    }
+
+    for name, key in (
+        ("time_cost", "Argon2 time cost"),
+        ("memory_cost_kib", "Argon2 memory cost"),
+        ("memory_cost_mib", "Argon2 memory cost MiB"),
+        ("parallelism", "Argon2 parallelism"),
+        ("hash_len", "Argon2 hash length"),
+        ("salt_len", "Argon2 salt length"),
+        ("type", "Argon2 type"),
+    ):
+        if name in argon2:
+            metadata[key] = argon2[name]
+
+    if mode == "sequential":
+        metadata["Actual workload"] = (
+            "Password hashing"
+            if getattr(args, "workload", "hashing") == "hashing"
+            else "Password verification"
+        )
+        metadata["Iteration count"] = str(args.iterations)
+        metadata["Observed sampling intervals"] = (
+            "See sequential sampling statistics"
+        )
+        metadata["Theoretical memory per operation"] = (
+            f"{argon2.get('memory_cost_mib', '64.00')} MiB "
+            "(configured Argon2 memory cost)"
+        )
+        metadata["Advisory memory safety configuration"] = (
+            "65 MiB per sequential operation estimate plus "
+            "512 MiB available-memory reserve"
+        )
+    else:
+        metadata["Actual workload"] = (
+            "Password hashing"
+            if getattr(args, "workload", "hashing") == "hashing"
+            else "Password verification"
+        )
+        metadata["Worker count"] = str(args.workers)
+        metadata["Batch count"] = str(args.batches)
+        metadata["Theoretical expected memory per worker"] = (
+            f"{args.expected_memory_per_worker:.6f} MiB"
+        )
+        metadata["Advisory memory safety configuration"] = (
+            f"{args.estimated_memory_per_worker:.6f} MiB per worker plus "
+            f"{args.minimum_available_memory:.6f} MiB available-memory reserve"
+        )
+        metadata["Configured recovery interval"] = (
+            f"{args.recovery_seconds:.6f} seconds"
+            if args.batches > 1
+            else "Not applicable for a single batch"
+        )
+        metadata["Observed sampling intervals"] = (
+            "See concurrent batch sampling statistics"
+        )
+    return metadata
+
+
+def _format_metadata_section(
+    metadata: dict[str, str],
+) -> str:
+    lines = [
+        "",
+        "CLI REPRODUCIBILITY METADATA",
+        "=" * 68,
+    ]
+    for label, value in metadata.items():
+        lines.append(f"  {label:<42}: {value}")
+    lines.extend([
+        "",
+        "CONFIGURATION AND OBSERVATION NOTES",
+        "  Configured sampling/recovery intervals are requested settings.",
+        "  Observed sampling intervals are calculated from recorded samples.",
+        "  Theoretical memory values are planning assumptions.",
+        "  Advisory safety estimates are not guarantees.",
+        "  Actual measured RSS is process-wide and may include shared activity.",
+    ])
+    return "\n".join(lines)
+
+
+def _validate_output_destination(
+    output: Path | None,
+) -> None:
+    if output is None:
+        return
+    if output.exists():
+        raise FileExistsError(
+            f"Report destination already exists: {output}"
+        )
+    if output.parent != Path(".") and output.parent.exists():
+        if not output.parent.is_dir():
+            raise NotADirectoryError(
+                f"Report parent is not a directory: {output.parent}"
+            )
+
+
+def _persist_report(
+    report: str,
+    output: Path,
+) -> None:
+    try:
+        output.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        if not output.parent.is_dir():
+            raise NotADirectoryError(
+                f"Report parent is not a directory: {output.parent}"
+            )
+        with output.open(
+            "x",
+            encoding="utf-8",
+            newline="\n",
+        ) as report_file:
+            report_file.write(report)
+    except FileExistsError as exc:
+        raise OSError(
+            f"Report destination already exists: {output}"
+        ) from exc
+    except OSError as exc:
+        raise OSError(
+            f"Could not write report to {output}: {exc}"
+        ) from exc
+
+
+def _resolve_cli_configuration(
+    args: argparse.Namespace,
+) -> argparse.Namespace:
+    mode = getattr(args, "mode", None)
+    if mode is None:
+        raise ValueError(
+            "A mode is required: sequential, concurrent, capacity, "
+            "or requirement."
+        )
+
+    allowed = {
+        "sequential": {
+            "workload",
+            "iterations",
+            "interval_seconds",
+            "output",
+        },
+        "concurrent": {
+            "workload",
+            "workers",
+            "batches",
+            "recovery_seconds",
+            "interval_seconds",
+            "barrier_timeout_seconds",
+            "estimated_memory_per_worker",
+            "minimum_available_memory",
+            "expected_memory_per_worker",
+            "batch_details",
+            "output",
+        },
+        "capacity": {
+            "container_memory",
+            "baseline_memory",
+            "memory_per_operation",
+            "reserve_fraction",
+            "output",
+        },
+        "requirement": {
+            "desired_operations",
+            "baseline_memory",
+            "memory_per_operation",
+            "reserve_fraction",
+            "output",
+        },
+    }
+
+    incompatible = [
+        name
+        for name in vars(args)
+        if name not in allowed[mode]
+        and name not in ("mode", "command")
+        and getattr(args, name, None) is not None
+    ]
+    if incompatible:
+        names = ", ".join(
+            f"--{name.replace('_', '-')}"
+            for name in incompatible
+        )
+        raise ValueError(
+            f"Arguments do not apply to {mode} mode: {names}"
+        )
+
+    if mode == "sequential":
+        if not hasattr(args, "workload"):
+            args.workload = "hashing"
+        if not hasattr(args, "iterations"):
+            args.iterations = 10
+        if not hasattr(args, "interval_seconds"):
+            args.interval_seconds = 0.001
+    elif mode == "concurrent":
+        defaults = {
+            "workload": "hashing",
+            "workers": 1,
+            "batches": 1,
+            "recovery_seconds": 0.5,
+            "interval_seconds": 0.001,
+            "barrier_timeout_seconds": 10.0,
+            "estimated_memory_per_worker": 65.0,
+            "minimum_available_memory": 512.0,
+            "expected_memory_per_worker": 64.0,
+            "batch_details": False,
+        }
+        for name, default in defaults.items():
+            if not hasattr(args, name):
+                setattr(args, name, default)
+    elif mode == "capacity":
+        if not hasattr(args, "container_memory"):
+            raise ValueError(
+                "--container-memory is required in capacity mode."
+            )
+        if not hasattr(args, "baseline_memory"):
+            raise ValueError(
+                "--baseline-memory is required in capacity mode."
+            )
+        if not hasattr(args, "memory_per_operation"):
+            args.memory_per_operation = 65.0
+        if not hasattr(args, "reserve_fraction"):
+            args.reserve_fraction = 0.25
+    elif mode == "requirement":
+        if not hasattr(args, "desired_operations"):
+            raise ValueError(
+                "--desired-operations is required in requirement mode."
+            )
+        if not hasattr(args, "baseline_memory"):
+            raise ValueError(
+                "--baseline-memory is required in requirement mode."
+            )
+        if not hasattr(args, "memory_per_operation"):
+            args.memory_per_operation = 65.0
+        if not hasattr(args, "reserve_fraction"):
+            args.reserve_fraction = 0.25
+
+    if not hasattr(args, "output"):
+        args.output = None
+    return args
+
+
+def _prepare_verification_workload():
+    """Generate one stored benchmark hash outside measured operations."""
+    stored_hash = password_hashing_workload()
+    return create_password_verification_workload(stored_hash)
+
+
+def main(
+    argv: list[str] | None = None,
+) -> int:
+    """Execute the password memory benchmark CLI."""
+
+    parser = build_argument_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code)
+
+    try:
+        args = _resolve_cli_configuration(args)
+    except (TypeError, ValueError) as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        _validate_output_destination(args.output)
+    except OSError as exc:
+        print(f"Filesystem failure: {exc}", file=sys.stderr)
+        return 1
+
+    if args.mode in ("sequential", "concurrent"):
+        experiment_start = _utc_timestamp()
+        try:
+            before_virtual_memory = psutil.virtual_memory()
+        except (OSError, RuntimeError) as exc:
+            print(
+                f"Resource metadata failure: {exc}",
+                file=sys.stderr,
+            )
+            return 1
+
+    try:
+        if args.mode == "capacity":
+            estimate = calculate_memory_capacity(
+                args.container_memory,
+                args.baseline_memory,
+                memory_per_operation_mib=(
+                    args.memory_per_operation
+                ),
+                reserve_fraction=args.reserve_fraction,
+            )
+            report = format_memory_capacity_report(estimate)
+
+        elif args.mode == "requirement":
+            estimate = estimate_required_memory(
+                args.desired_operations,
+                args.baseline_memory,
+                memory_per_operation_mib=(
+                    args.memory_per_operation
+                ),
+                reserve_fraction=args.reserve_fraction,
+            )
+            report = format_memory_requirement_report(estimate)
+
+        elif args.mode == "sequential":
+            _check_concurrent_memory_safety(
+                1,
+                65.0,
+                512.0,
+            )
+
+            if args.workload == "hashing":
+                operation = password_hashing_workload
+                workload_name = "Password hashing"
+            else:
+                workload_name = "Password verification"
+                operation = _prepare_verification_workload()
+
+            result = run_sequential_workload(
+                workload_name,
+                operation,
+                args.iterations,
+                args.interval_seconds,
+            )
+            analysis = analyze_sequential_result(result)
+            report = format_sequential_report(
+                result,
+                analysis,
+            )
+
+        else:
+            _check_concurrent_memory_safety(
+                args.workers,
+                args.estimated_memory_per_worker,
+                args.minimum_available_memory,
+            )
+
+            if args.workload == "hashing":
+                operation = password_hashing_workload
+                workload_name = "Password hashing"
+            else:
+                workload_name = "Password verification"
+                operation = _prepare_verification_workload()
+
+            if args.batches == 1:
+                result = run_concurrent_workload(
+                    workload_name,
+                    operation,
+                    args.workers,
+                    args.interval_seconds,
+                    barrier_timeout_seconds=(
+                        args.barrier_timeout_seconds
+                    ),
+                    estimated_memory_per_worker_mib=(
+                        args.estimated_memory_per_worker
+                    ),
+                    minimum_available_memory_mib=(
+                        args.minimum_available_memory
+                    ),
+                )
+            else:
+                result = run_sustained_workload(
+                    workload_name,
+                    operation,
+                    args.workers,
+                    args.batches,
+                    args.recovery_seconds,
+                    args.interval_seconds,
+                    barrier_timeout_seconds=(
+                        args.barrier_timeout_seconds
+                    ),
+                    estimated_memory_per_worker_mib=(
+                        args.estimated_memory_per_worker
+                    ),
+                    minimum_available_memory_mib=(
+                        args.minimum_available_memory
+                    ),
+                )
+
+            analysis = analyze_concurrent_result(
+                result,
+                expected_memory_per_worker_mib=(
+                    args.expected_memory_per_worker
+                ),
+            )
+            report = format_concurrent_report(
+                result,
+                analysis,
+                include_batch_details=args.batch_details,
+            )
+
+        if args.mode in ("sequential", "concurrent"):
+            experiment_completion = _utc_timestamp()
+            metadata = _collect_workload_metadata(
+                experiment_start=experiment_start,
+                experiment_completion=experiment_completion,
+                before_virtual_memory=before_virtual_memory,
+                mode=args.mode,
+                args=args,
+            )
+            report = (
+                report
+                + "\n"
+                + _format_metadata_section(metadata)
+            )
+
+    except KeyboardInterrupt:
+        print(
+            "Benchmark interrupted.",
+            file=sys.stderr,
+        )
+        return 130
+    except (OSError, RuntimeError, ValueError, ArithmeticError) as exc:
+        print(f"Execution failure: {exc}", file=sys.stderr)
+        return 1
+
+    if args.output is not None:
+        try:
+            _persist_report(report, args.output)
+        except OSError as exc:
+            print(f"Filesystem failure: {exc}", file=sys.stderr)
+            return 1
+
+    print(report)
+    return 0
+
+
 # ================================================================
 # LAYER 5: PASSWORD SECURITY WORKLOADS
 # ================================================================
@@ -2216,3 +3035,7 @@ def create_password_verification_workload(
         return verified
 
     return verification_workload
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

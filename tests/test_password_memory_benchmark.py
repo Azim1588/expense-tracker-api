@@ -1,9 +1,14 @@
 """Tests for the password memory benchmarking components."""
+import ast
 import benchmarks.benchmark_password_memory as memory_benchmark
+import os
 import statistics
+import subprocess
+import sys
 import threading
 import time
 from dataclasses import FrozenInstanceError, replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -39,6 +44,8 @@ from benchmarks.benchmark_password_memory import (
     print_memory_capacity_report,
     format_memory_requirement_report,
     print_memory_requirement_report,
+    build_argument_parser,
+    main,
 )
 
 
@@ -4098,9 +4105,12 @@ def test_concurrent_report_is_deterministic_and_contains_analysis(
     assert "Measured adjacent-sample intervals" in report
     assert "ms" in report and "MiB" in report and "ops/s" in report
     assert "Matching counts do not prove result-analysis provenance." in report
-    assert "configured sampling/recovery intervals" in report
-    assert "Argon2 parameters" in report
-    assert "OS, or hardware" in report
+    assert "Result models contain measured observations." in report
+    assert (
+        "Execution configuration and environment metadata are supplied "
+        "separately when available."
+    ) in report
+    assert "CLI integration should capture these explicitly" not in report
     assert capsys.readouterr().out == ""
 
 
@@ -4366,3 +4376,918 @@ def test_report_formatters_do_not_run_workloads_or_read_process_resources(
     format_concurrent_report(concurrent_analysis_result, analysis)
     format_memory_capacity_report(calculate_memory_capacity(512, 150))
     format_memory_requirement_report(estimate_required_memory(1, 150))
+
+
+# ============================================================
+# Password memory benchmark CLI tests
+# ============================================================
+
+
+def test_cli_parser_help_contains_modes_and_examples(capsys):
+    with pytest.raises(SystemExit) as error:
+        build_argument_parser().parse_args(["--help"])
+
+    assert error.value.code == 0
+    captured = capsys.readouterr()
+    assert "sequential" in captured.out
+    assert "concurrent" in captured.out
+    assert "capacity" in captured.out
+    assert "requirement" in captured.out
+    assert "Examples:" in captured.out
+    assert "Modeled" not in captured.out or "modeled" in captured.out.lower()
+
+
+@pytest.mark.parametrize(
+    "argv, mode",
+    [
+        (["sequential"], "sequential"),
+        (["concurrent"], "concurrent"),
+        (
+            [
+                "capacity",
+                "--container-memory",
+                "2048",
+                "--baseline-memory",
+                "150",
+            ],
+            "capacity",
+        ),
+        (
+            [
+                "requirement",
+                "--desired-operations",
+                "32",
+                "--baseline-memory",
+                "150",
+            ],
+            "requirement",
+        ),
+    ],
+)
+def test_cli_parser_accepts_supported_modes(argv, mode):
+    args = build_argument_parser().parse_args(argv)
+
+    assert args.mode == mode
+
+
+def test_cli_parser_returns_subcommand_defaults():
+    sequential = build_argument_parser().parse_args(["sequential"])
+    concurrent = build_argument_parser().parse_args(["concurrent"])
+
+    assert sequential.workload == "hashing"
+    assert sequential.iterations == 10
+    assert sequential.interval_seconds == 0.001
+    assert concurrent.workload == "hashing"
+    assert concurrent.workers == 1
+    assert concurrent.batches == 1
+    assert concurrent.recovery_seconds == 0.5
+    assert concurrent.interval_seconds == 0.001
+    assert concurrent.barrier_timeout_seconds == 10
+    assert concurrent.estimated_memory_per_worker == 65
+    assert concurrent.minimum_available_memory == 512
+    assert concurrent.expected_memory_per_worker == 64
+    assert concurrent.batch_details is False
+
+
+def test_cli_parser_accepts_explicit_configuration():
+    args = build_argument_parser().parse_args([
+        "concurrent",
+        "--workload",
+        "verification",
+        "--workers",
+        "4",
+        "--batches",
+        "10",
+        "--recovery-seconds",
+        "0.25",
+        "--interval-seconds",
+        "0.002",
+        "--barrier-timeout-seconds",
+        "3",
+        "--estimated-memory-per-worker",
+        "70",
+        "--minimum-available-memory",
+        "600",
+        "--expected-memory-per-worker",
+        "64",
+        "--batch-details",
+    ])
+
+    assert args.workload == "verification"
+    assert args.workers == 4
+    assert args.batches == 10
+    assert args.recovery_seconds == 0.25
+    assert args.interval_seconds == 0.002
+    assert args.barrier_timeout_seconds == 3
+    assert args.estimated_memory_per_worker == 70
+    assert args.minimum_available_memory == 600
+    assert args.expected_memory_per_worker == 64
+    assert args.batch_details is True
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["capacity"],
+        ["requirement"],
+        ["sequential", "--iterations", "0"],
+        ["concurrent", "--workers", "0"],
+        ["concurrent", "--batches", "-1"],
+        ["concurrent", "--recovery-seconds", "nan"],
+        ["concurrent", "--interval-seconds", "inf"],
+        ["capacity", "--container-memory", "nan", "--baseline-memory", "0"],
+        [
+            "capacity",
+            "--container-memory",
+            "2048",
+            "--baseline-memory",
+            "150",
+            "--reserve-fraction",
+            "1",
+        ],
+        [
+            "requirement",
+            "--desired-operations",
+            "-1",
+            "--baseline-memory",
+            "150",
+        ],
+    ],
+)
+def test_cli_parser_rejects_invalid_values(argv, capsys):
+    with pytest.raises(SystemExit) as error:
+        build_argument_parser().parse_args(argv)
+
+    assert error.value.code == 2
+    assert capsys.readouterr().err
+
+
+def test_cli_main_requires_explicit_mode(capsys):
+    assert main([]) == 2
+    assert "A mode is required" in capsys.readouterr().err
+
+
+def test_cli_main_rejects_incompatible_arguments(capsys):
+    assert main([
+        "sequential",
+        "--workers",
+        "4",
+    ]) == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
+
+
+def test_cli_mode_alias_support_and_capacity_dispatch(capsys):
+    exit_code = main([
+        "--mode",
+        "capacity",
+        "--container-memory",
+        "2048",
+        "--baseline-memory",
+        "150",
+    ])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Maximum modeled concurrency" in captured.out
+    assert "21" in captured.out
+    assert captured.err == ""
+
+
+def test_cli_requirement_dispatch(capsys):
+    exit_code = main([
+        "requirement",
+        "--desired-operations",
+        "32",
+        "--baseline-memory",
+        "150",
+    ])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Required container memory" in captured.out
+    assert "2974 MiB" in captured.out
+    assert captured.err == ""
+
+
+def test_cli_capacity_does_not_execute_password_workloads(monkeypatch, capsys):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Capacity mode executed password or resource work.")
+
+    monkeypatch.setattr(memory_benchmark, "hash_password", unexpected)
+    monkeypatch.setattr(memory_benchmark, "verify_password", unexpected)
+    monkeypatch.setattr(memory_benchmark.psutil, "virtual_memory", unexpected)
+    monkeypatch.setattr(memory_benchmark.psutil, "Process", unexpected)
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+    ]) == 0
+    assert "MEMORY CAPACITY ESTIMATE" in capsys.readouterr().out
+
+
+def test_cli_sequential_hash_dispatch(monkeypatch, capsys):
+    calls = []
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: calls.append(("safety", args)),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=16 * 1024**3,
+                available=8 * 1024**3,
+            ),
+        ),
+    )
+
+    def fake_run(name, operation, iterations, interval):
+        calls.append(("run", name, iterations, interval))
+        return make_sequential_result_stub()
+
+    monkeypatch.setattr(memory_benchmark, "run_sequential_workload", fake_run)
+    monkeypatch.setattr(
+        memory_benchmark,
+        "analyze_sequential_result",
+        lambda result: make_sequential_analysis_stub(),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: "Password hashing operation",
+    )
+
+    assert main([
+        "sequential",
+        "--workload",
+        "hashing",
+        "--iterations",
+        "3",
+        "--interval-seconds",
+        "0.002",
+    ]) == 0
+
+    assert calls[0] == (
+        "safety",
+        (1, 65.0, 512.0),
+    )
+    assert calls[-1][0:4] == (
+        "run",
+        "Password hashing",
+        3,
+        0.002,
+    )
+    captured = capsys.readouterr()
+    assert "CLI REPRODUCIBILITY METADATA" in captured.out
+    assert "Configured sampling interval" in captured.out
+    assert "0.002000 seconds" in captured.out
+
+
+def make_sequential_result_stub():
+    operations = (
+        OperationMeasurement(
+            iteration=1,
+            started_at_ns=1_000,
+            finished_at_ns=2_000,
+            rss_before_bytes=100 * 1024**2,
+            rss_after_bytes=101 * 1024**2,
+        ),
+    )
+    return SequentialBenchmarkResult(
+        workload_name="Password hashing",
+        baseline_rss_bytes=100 * 1024**2,
+        final_rss_bytes=101 * 1024**2,
+        operations=operations,
+        samples=(MemorySample(1_000, 100 * 1024**2),),
+    )
+
+
+def make_sequential_analysis_stub():
+    duration = calculate_measurement_statistics([1.0])
+    memory = calculate_measurement_statistics([101.0])
+    return memory_benchmark.SequentialBenchmarkAnalysis(
+        duration_statistics=duration,
+        sampling_statistics=None,
+        post_operation_rss_statistics=memory,
+        post_operation_growth_mib=0.0,
+    )
+
+
+def test_cli_sequential_verification_prepares_hash_before_run(monkeypatch, capsys):
+    events = []
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: events.append("safety"),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: events.append("hash") or "stored-hash",
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "create_password_verification_workload",
+        lambda stored_hash: (
+            events.append(("create", stored_hash))
+            or (lambda: True)
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sequential_workload",
+        lambda name, operation, iterations, interval: (
+            events.append("run")
+            or make_sequential_result_stub()
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "analyze_sequential_result",
+        lambda result: make_sequential_analysis_stub(),
+    )
+
+    assert main([
+        "sequential",
+        "--workload",
+        "verification",
+        "--iterations",
+        "1",
+    ]) == 0
+    assert events[:3] == ["safety", "hash", ("create", "stored-hash")]
+    assert events[-1] == "run"
+    assert "stored-hash" not in capsys.readouterr().out
+
+
+def test_cli_concurrent_dispatch_uses_single_batch(monkeypatch, capsys):
+    calls = []
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: calls.append(("safety", args)),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: "hash",
+    )
+
+    def fake_concurrent(*args, **kwargs):
+        calls.append(("concurrent", args, kwargs))
+        return make_concurrent_result_stub()
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_concurrent_workload",
+        fake_concurrent,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sustained_workload",
+        lambda *args, **kwargs: pytest.fail(
+            "Sustained runner used for one batch."
+        ),
+    )
+
+    assert main([
+        "concurrent",
+        "--workers",
+        "4",
+        "--batches",
+        "1",
+        "--batch-details",
+    ]) == 0
+    assert calls[-1][0] == "concurrent"
+    assert calls[-1][1][2] == 4
+    captured = capsys.readouterr()
+    assert "BATCH DETAILS" in captured.out
+    assert "Configured recovery interval" in captured.out
+    assert "Not applicable for a single batch" in captured.out
+    assert "CLI integration should capture these explicitly" not in captured.out
+    assert "Execution configuration and environment metadata" in captured.out
+    assert "UTC experiment start" in captured.out
+    assert "Argon2-cffi version" in captured.out
+
+
+def test_cli_concurrent_dispatch_uses_sustained_runner(monkeypatch, capsys):
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: None,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: "hash",
+    )
+    calls = []
+
+    def fake_sustained(*args, **kwargs):
+        calls.append((args, kwargs))
+        return make_concurrent_result_stub(batches=2)
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sustained_workload",
+        fake_sustained,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_concurrent_workload",
+        lambda *args, **kwargs: pytest.fail(
+            "Single-batch runner used for sustained workload."
+        ),
+    )
+
+    assert main([
+        "concurrent",
+        "--workers",
+        "4",
+        "--batches",
+        "2",
+        "--recovery-seconds",
+        "0.25",
+    ]) == 0
+    assert calls[0][0][2] == 4
+    assert calls[0][0][3] == 2
+    assert calls[0][0][4] == 0.25
+    captured = capsys.readouterr()
+    assert "0.250000 seconds" in captured.out
+
+
+def make_concurrent_result_stub(batches=1):
+    batch_list = tuple(
+        make_analysis_batch(
+            index,
+            100,
+            100,
+            101,
+            completed_operations=4,
+        )
+        for index in range(1, batches + 1)
+    )
+    return ConcurrentBenchmarkResult(
+        workload_name="Password hashing",
+        workers=4,
+        baseline_rss_bytes=100 * 1024**2,
+        final_rss_bytes=101 * 1024**2,
+        batches=batch_list,
+    )
+
+
+def test_cli_output_persists_utf8_report_creates_parents(
+    tmp_path,
+    capsys,
+):
+    destination = (
+        tmp_path
+        / "missing"
+        / "nested"
+        / "capacity.txt"
+    )
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 0
+
+    captured = capsys.readouterr()
+    assert destination.is_file()
+    assert destination.read_text(
+        encoding="utf-8",
+    ) == captured.out.rstrip("\n")
+
+
+def test_cli_output_rejects_existing_destination_before_execution(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    destination = tmp_path / "existing.txt"
+    destination.write_text("existing", encoding="utf-8")
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda *args, **kwargs: pytest.fail(
+            "Password workload ran despite an existing destination."
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args, **kwargs: pytest.fail(
+            "Execution preflight ran before destination validation."
+        ),
+    )
+
+    assert main([
+        "sequential",
+        "--output",
+        str(destination),
+    ]) == 1
+    error_output = capsys.readouterr().err
+    assert "Filesystem failure" in error_output
+    assert "already exists" in error_output
+    assert destination.read_text(encoding="utf-8") == "existing"
+
+
+def test_cli_output_rejects_late_destination_conflict(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    destination = tmp_path / "created-after-preflight.txt"
+    original_calculator = memory_benchmark.calculate_memory_capacity
+
+    def create_destination_then_calculate(*args, **kwargs):
+        destination.write_text("late occupant", encoding="utf-8")
+        return original_calculator(*args, **kwargs)
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "calculate_memory_capacity",
+        create_destination_then_calculate,
+    )
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(destination),
+    ]) == 1
+    error_output = capsys.readouterr().err
+    assert "Filesystem failure" in error_output
+    assert "already exists" in error_output
+    assert destination.read_text(encoding="utf-8") == "late occupant"
+
+
+def test_cli_other_filesystem_failure_returns_one(
+    tmp_path,
+    monkeypatch,
+    capsys,
+):
+    def fail_persist(report, output):
+        raise PermissionError("synthetic filesystem denial")
+
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_persist_report",
+        fail_persist,
+    )
+
+    assert main([
+        "capacity",
+        "--container-memory",
+        "512",
+        "--baseline-memory",
+        "150",
+        "--output",
+        str(tmp_path / "denied.txt"),
+    ]) == 1
+    error_output = capsys.readouterr().err
+    assert "Filesystem failure" in error_output
+    assert "synthetic filesystem denial" in error_output
+
+
+def test_cli_infeasible_capacity_returns_success(capsys):
+    assert main([
+        "capacity",
+        "--container-memory",
+        "100",
+        "--baseline-memory",
+        "90",
+    ]) == 0
+    assert "WARNING:" in capsys.readouterr().out
+
+
+def test_cli_runtime_failure_has_exit_code_one(
+    monkeypatch,
+    capsys,
+):
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: None,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: "hash",
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sequential_workload",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            RuntimeError("Synthetic execution failure")
+        ),
+    )
+
+    assert main([
+        "sequential",
+        "--iterations",
+        "1",
+    ]) == 1
+    assert "Synthetic execution failure" in capsys.readouterr().err
+
+
+def test_cli_keyboard_interrupt_returns_130(
+    monkeypatch,
+    capsys,
+):
+    monkeypatch.setattr(
+        memory_benchmark,
+        "_check_concurrent_memory_safety",
+        lambda *args: None,
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "psutil",
+        SimpleNamespace(
+            virtual_memory=lambda: SimpleNamespace(
+                total=1024**3,
+                available=512 * 1024**2,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "password_hashing_workload",
+        lambda: "hash",
+    )
+    monkeypatch.setattr(
+        memory_benchmark,
+        "run_sequential_workload",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            KeyboardInterrupt()
+        ),
+    )
+
+    assert main(["sequential"]) == 130
+    assert "interrupted" in capsys.readouterr().err.lower()
+
+
+def _cli_subprocess_environment(tmp_path):
+    support_path = tmp_path / "cli_test_support"
+    support_path.mkdir()
+    (support_path / "sitecustomize.py").write_text(
+        "\n".join(
+            [
+                "import psutil",
+                "import security",
+                "from types import SimpleNamespace",
+                "security.hash_password = lambda password: 'synthetic-hash'",
+                (
+                    "security.verify_password = "
+                    "lambda password, stored_hash: "
+                    "stored_hash == 'synthetic-hash'"
+                ),
+                (
+                    "psutil.virtual_memory = lambda: "
+                    "SimpleNamespace("
+                    "total=64 * 1024**3, "
+                    "available=64 * 1024**3)"
+                ),
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    existing_pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = os.pathsep.join(
+        part
+        for part in (
+            str(support_path),
+            existing_pythonpath,
+        )
+        if part
+    )
+    return env
+
+
+def _run_cli_module(argv, env):
+    repository_root = Path(memory_benchmark.__file__).resolve().parents[1]
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "benchmarks.benchmark_password_memory",
+            *argv,
+        ],
+        cwd=repository_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    "argv, expected_report",
+    [
+        (
+            [
+                "sequential",
+                "--workload",
+                "hashing",
+                "--iterations",
+                "1",
+            ],
+            "SEQUENTIAL MEMORY BENCHMARK",
+        ),
+        (
+            [
+                "--mode",
+                "sequential",
+                "--workload",
+                "verification",
+                "--iterations",
+                "1",
+            ],
+            "SEQUENTIAL MEMORY BENCHMARK",
+        ),
+        (
+            [
+                "concurrent",
+                "--workload",
+                "hashing",
+                "--workers",
+                "1",
+            ],
+            "CONCURRENT PASSWORD MEMORY BENCHMARK REPORT",
+        ),
+        (
+            [
+                "--mode",
+                "concurrent",
+                "--workload",
+                "verification",
+                "--workers",
+                "1",
+            ],
+            "CONCURRENT PASSWORD MEMORY BENCHMARK REPORT",
+        ),
+        (
+            [
+                "concurrent",
+                "--workload",
+                "hashing",
+                "--workers",
+                "1",
+                "--batches",
+                "2",
+                "--recovery-seconds",
+                "0",
+            ],
+            "CONCURRENT PASSWORD MEMORY BENCHMARK REPORT",
+        ),
+    ],
+    ids=[
+        "sequential-hashing-subcommand",
+        "sequential-verification-mode",
+        "concurrent-hashing-subcommand",
+        "concurrent-verification-mode",
+        "sustained-hashing-subcommand",
+    ],
+)
+def test_cli_module_entry_dispatches_password_workloads(
+    tmp_path,
+    argv,
+    expected_report,
+):
+    completed = _run_cli_module(
+        argv,
+        _cli_subprocess_environment(tmp_path),
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert expected_report in completed.stdout
+    assert "synthetic-hash" not in completed.stdout
+    assert "BenchmarkPassword123!" not in completed.stdout
+    assert "NameError" not in completed.stderr
+
+
+def test_cli_module_entry_is_after_workload_definitions():
+    source_path = Path(memory_benchmark.__file__)
+    module_ast = ast.parse(source_path.read_text(encoding="utf-8"))
+    entry_index = next(
+        index
+        for index, node in enumerate(module_ast.body)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and isinstance(node.test.left, ast.Name)
+        and node.test.left.id == "__name__"
+    )
+    definition_indexes = {
+        node.name: index
+        for index, node in enumerate(module_ast.body)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+    for function_name in (
+        "password_hashing_workload",
+        "create_password_verification_workload",
+        "build_argument_parser",
+        "main",
+    ):
+        assert definition_indexes[function_name] < entry_index
+        assert callable(getattr(memory_benchmark, function_name))
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["capacity", "--container-memory", "2048"],
+        [
+            "capacity",
+            "--container-memory",
+            "2048",
+            "--baseline-memory",
+            "150",
+            "--workers",
+            "4",
+        ],
+        [
+            "--mode",
+            "capacity",
+            "--container-memory",
+            "2048",
+            "--baseline-memory",
+            "150",
+            "--workers",
+            "4",
+        ],
+    ],
+    ids=[
+        "missing-required-baseline",
+        "incompatible-subcommand-argument",
+        "incompatible-mode-argument",
+    ],
+)
+def test_cli_module_entry_rejects_missing_or_incompatible_arguments(
+    tmp_path,
+    argv,
+):
+    completed = _run_cli_module(
+        argv,
+        _cli_subprocess_environment(tmp_path),
+    )
+
+    assert completed.returncode == 2
