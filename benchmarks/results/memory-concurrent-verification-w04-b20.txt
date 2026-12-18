@@ -1,0 +1,178 @@
+CONCURRENT PASSWORD MEMORY BENCHMARK REPORT
+====================================================================
+
+A. REPORT IDENTIFICATION
+  Workload                                  : Password verification
+  Workers                                   : 4
+  Completed batches                         : 20
+  Completed operations                      : 80
+
+B. RSS MEMORY SUMMARY (MiB)
+  Baseline RSS                              : 29.82 MiB
+  Maximum observed RSS                      : 286.54 MiB
+  Final RSS                                 : 30.22 MiB
+  Peak incremental RSS                      : 256.72 MiB
+  Experiment residual RSS                   : 0.40 MiB
+
+C. BATCH RSS STATISTICS (MiB)
+  Baseline RSS:
+    Count                : 20
+    Minimum              : 29.82 MiB
+    Maximum              : 30.23 MiB
+    Mean                 : 30.19 MiB
+    Median               : 30.21 MiB
+    Standard deviation   : 0.09 MiB
+  Peak RSS:
+    Count                : 20
+    Minimum              : 286.41 MiB
+    Maximum              : 286.54 MiB
+    Mean                 : 286.50 MiB
+    Median               : 286.52 MiB
+    Standard deviation   : 0.04 MiB
+  Final RSS:
+    Count                : 20
+    Minimum              : 30.14 MiB
+    Maximum              : 30.32 MiB
+    Mean                 : 30.21 MiB
+    Median               : 30.21 MiB
+    Standard deviation   : 0.04 MiB
+  Incremental RSS:
+    Count                : 20
+    Minimum              : 256.26 MiB
+    Maximum              : 256.58 MiB
+    Mean                 : 256.32 MiB
+    Median               : 256.31 MiB
+    Standard deviation   : 0.06 MiB
+  Residual RSS:
+    Count                : 20
+    Minimum              : 0.00 MiB
+    Maximum              : 0.31 MiB
+    Mean                 : 0.02 MiB
+    Median               : 0.00 MiB
+    Standard deviation   : 0.07 MiB
+
+D. BATCH DURATION (ms)
+  Duration statistics:
+    Count                : 20
+    Minimum              : 108.70 ms
+    Maximum              : 310.51 ms
+    Mean                 : 178.43 ms
+    Median               : 157.37 ms
+    Standard deviation   : 49.30 ms
+  P50                                       : 157.37 ms
+  P95                                       : 246.78 ms
+  P99                                       : 297.77 ms
+  Total active batch duration               : 3568.57 ms
+
+E. THROUGHPUT (operations/second)
+  Per-batch throughput:
+    Count                : 20
+    Minimum              : 12.88 ops/s
+    Maximum              : 36.80 ops/s
+    Mean                 : 24.01 ops/s
+    Median               : 25.42 ops/s
+    Standard deviation   : 6.04 ops/s
+  Aggregate active-batch throughput         : 22.42 ops/s
+
+F. MEMORY PREDICTION (MiB)
+  Expected memory per worker                : 64.00 MiB
+  Expected batch memory                     : 256.00 MiB
+  Mean observed batch memory                : 256.32 MiB
+  Mean observed memory per worker           : 64.08 MiB
+  Signed prediction error                   : 0.32 MiB
+  Absolute prediction error                 : 0.32 MiB
+  Percentage prediction error               : 0.1241%
+
+G. MEMORY GROWTH (MiB)
+  First batch baseline RSS                  : 29.82 MiB
+  Last batch baseline RSS                   : 30.23 MiB
+  Baseline RSS growth                       : 0.41 MiB
+  First batch final RSS                     : 30.14 MiB
+  Last batch final RSS                      : 30.32 MiB
+  Final RSS growth                          : 0.18 MiB
+  Experiment residual RSS                   : 0.40 MiB
+
+H. MEMORY SAMPLING QUALITY
+  Total memory samples                      : 254
+  Measured adjacent-sample intervals        : 234
+  Adjacent-sample interval statistics:
+    Count                : 234
+    Minimum              : 0.78 ms
+    Maximum              : 23.28 ms
+    Mean                 : 14.74 ms
+    Median               : 15.53 ms
+    Standard deviation   : 3.33 ms
+
+I. BATCH DETAILS (one row per batch)
+Batch | Operations | Baseline MiB | Peak MiB | Incremental MiB | Final MiB | Residual MiB | Duration ms | Throughput ops/s | Samples
+    1 |          4 |        29.82 |   286.41 |          256.58 |     30.14 |        0.31 |      156.17 |            25.61 |      11
+    2 |          4 |        30.14 |   286.44 |          256.30 |     30.14 |        0.01 |      166.53 |            24.02 |      13
+    3 |          4 |        30.14 |   286.41 |          256.26 |     30.14 |        0.00 |      114.77 |            34.85 |       9
+    4 |          4 |        30.14 |   286.47 |          256.32 |     30.19 |        0.05 |      150.12 |            26.65 |      11
+    5 |          4 |        30.19 |   286.50 |          256.30 |     30.20 |        0.01 |      151.73 |            26.36 |      11
+    6 |          4 |        30.20 |   286.48 |          256.28 |     30.20 |        0.00 |      142.78 |            28.01 |      10
+    7 |          4 |        30.20 |   286.52 |          256.32 |     30.20 |        0.00 |      136.47 |            29.31 |      10
+    8 |          4 |        30.20 |   286.53 |          256.32 |     30.20 |        0.00 |      235.51 |            16.98 |      16
+    9 |          4 |        30.20 |   286.52 |          256.32 |     30.20 |        0.00 |      150.29 |            26.62 |      12
+   10 |          4 |        30.20 |   286.53 |          256.33 |     30.21 |        0.01 |      243.42 |            16.43 |      17
+   11 |          4 |        30.21 |   286.52 |          256.31 |     30.21 |        0.00 |      150.57 |            26.57 |      11
+   12 |          4 |        30.21 |   286.53 |          256.32 |     30.22 |        0.01 |      211.95 |            18.87 |      16
+   13 |          4 |        30.22 |   286.54 |          256.32 |     30.23 |        0.00 |      158.57 |            25.23 |      11
+   14 |          4 |        30.23 |   286.49 |          256.27 |     30.23 |        0.00 |      310.51 |            12.88 |      21
+   15 |          4 |        30.23 |   286.52 |          256.29 |     30.23 |        0.00 |      108.70 |            36.80 |       8
+   16 |          4 |        30.23 |   286.52 |          256.29 |     30.23 |        0.00 |      204.74 |            19.54 |      14
+   17 |          4 |        30.23 |   286.54 |          256.31 |     30.23 |        0.00 |      233.39 |            17.14 |      15
+   18 |          4 |        30.23 |   286.53 |          256.30 |     30.23 |        0.00 |      143.35 |            27.90 |      10
+   19 |          4 |        30.23 |   286.54 |          256.31 |     30.23 |        0.00 |      217.63 |            18.38 |      15
+   20 |          4 |        30.23 |   286.54 |          256.30 |     30.32 |        0.08 |      181.37 |            22.05 |      13
+
+J. INTERPRETATION LIMITATIONS
+  Process RSS is process-wide and may include unrelated activity.
+  Sampled peak RSS can miss brief peaks between samples.
+  Batch durations are not individual request latencies.
+  Active-batch throughput excludes recovery intervals and is not
+  end-to-end HTTP throughput.
+  Short experiments cannot establish the absence of memory leaks.
+  Results depend on workload and runtime environment.
+  Small batch counts limit the reliability of percentiles.
+  Matching counts do not prove result-analysis provenance.
+
+REPRODUCIBILITY METADATA
+  Result models contain measured observations. Execution configuration and environment metadata are supplied separately when available.
+
+CLI REPRODUCIBILITY METADATA
+====================================================================
+  UTC experiment start                      : 2026-12-16T02:30:18Z
+  UTC experiment completion                 : 2026-12-16T02:30:32Z
+  Python version                            : 3.14.4
+  Operating system                          : Windows-11-10.0.26300-SP0
+  Machine architecture                      : AMD64
+  Logical CPU count                         : 12
+  Available CPU count                       : 12
+  Total host memory                         : 16057.16 MiB
+  Available host memory before execution    : 2034.29 MiB
+  Argon2-cffi version                       : 25.1.0
+  psutil version                            : 7.2.2
+  Actual workload mode                      : concurrent
+  Configured sampling interval              : 0.001000 seconds
+  Argon2 time cost                          : 3
+  Argon2 memory cost                        : 65536
+  Argon2 memory cost MiB                    : 64.00
+  Argon2 parallelism                        : 4
+  Argon2 hash length                        : 32
+  Argon2 salt length                        : 16
+  Argon2 type                               : ID
+  Actual workload                           : Password verification
+  Worker count                              : 4
+  Batch count                               : 20
+  Theoretical expected memory per worker    : 64.000000 MiB
+  Advisory memory safety configuration      : 65.000000 MiB per worker plus 512.000000 MiB available-memory reserve
+  Configured recovery interval              : 0.500000 seconds
+  Observed sampling intervals               : See concurrent batch sampling statistics
+
+CONFIGURATION AND OBSERVATION NOTES
+  Configured sampling/recovery intervals are requested settings.
+  Observed sampling intervals are calculated from recorded samples.
+  Theoretical memory values are planning assumptions.
+  Advisory safety estimates are not guarantees.
+  Actual measured RSS is process-wide and may include shared activity.

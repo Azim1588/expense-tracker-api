@@ -20,7 +20,7 @@ Engineering decisions are supported by automated tests, experimental measurement
 | 01 | [Expense CRUD API](01-create-expense.md) | Complete |
 | 02 | [PostgreSQL Integration](02-postgresql-integration.md) | Complete |
 | 03.1 | [User Model and Database Migration](03.1-user-model-and-migration.md) | Complete |
-| 03.2 | [Password Hashing and Security](03.2-password-security.md) | Sequential memory benchmark complete — concurrent capacity analysis pending |
+| 03.2 | [Password Hashing and Security](03.2-password-security.md) | Password utilities and historical memory/capacity analysis complete; authentication and deployment validation pending |
 
 ## 3. Current Application Capabilities
 
@@ -69,23 +69,29 @@ Engineering decisions are supported by automated tests, experimental measurement
 - Repeated benchmark experiments.
 - Evidence-based preliminary concurrency recommendations.
 - Sequential process RSS measurements for hashing and verification.
-- Memory benchmark tests and statement coverage.
+- Concurrent and sustained memory experiments and comparative statistical analysis.
+- Forward memory capacity and reverse infrastructure sizing models.
+- Comparative text and JSON report generation.
 
 Authentication endpoints, JWT token management, and production concurrency enforcement are not yet implemented.
 
-## 4. Latest Verified Results
+## 4. Accepted Historical Results
 
 ### 4.1 Automated Testing
 
 | Metric | Result |
 |---|---|
-| Automated tests | 152 passed |
-| Failed tests | 0 |
-| Password security tests | 28 passed |
-| Sequential memory benchmark tests | 84 passed |
-| Memory benchmark module statement coverage | 100% (183/183 statements) |
-| Latest local full-suite execution time | 16.22 seconds |
-| Latest migration revision | 5bb9ce684d09 |
+| Full repository suite | 876 passed |
+| Original memory benchmark suite | 407 passed |
+| Comparative analysis suite | 401 passed |
+| Focused capacity selection | 83 passed |
+| Comparative statements | 2745/2823 (97.24%) |
+| Comparative branches | 758/834 (90.89%) |
+| Earlier sequential-milestone focused / full suite | 84 / 152 passed |
+| Earlier sequential-milestone statement coverage | 183/183 (100% of that historical benchmark version) |
+| User migration revision file | 5bb9ce684d09 |
+
+These are historical accepted results, not tests run during documentation updates; selections overlap and must not be added. Coverage is scoped to the indicated benchmark module, not the repository. See the [test matrix](TEST_MATRIX.md) for original benchmark coverage and testing limitations.
 
 ### 4.2 Password Security Benchmarking
 
@@ -99,7 +105,8 @@ Authentication endpoints, JWT token management, and production concurrency enfor
 | Benchmark engine validation | Passed |
 | Preliminary concurrency candidate | 4 workers |
 | Sequential memory benchmarking | Complete; [report](../benchmarks/03.2-password-memory-benchmark.md) |
-| Concurrent memory analysis | Pending |
+| Formal concurrent and sustained memory analysis | Complete with limitations |
+| Comparative statistical and mathematical capacity analysis | Complete with limitations |
 | Production capacity validation | Pending |
 
 The preliminary concurrency candidate is based on local experimental measurements and does not represent a validated production limit.
@@ -109,9 +116,10 @@ The preliminary concurrency candidate is based on local experimental measurement
 | Experiment | Documentation | Status |
 |---|---|---|
 | Password security benchmarking | [Performance Benchmark Report](../benchmarks/03.2-password-security-benchmark.md) | Complete |
-| Sequential password memory benchmarking | [Sequential Memory Benchmark Report](../benchmarks/03.2-password-memory-benchmark.md) | Complete |
-| Concurrent memory consumption analysis | Planned | Pending |
-| Production capacity planning | Planned | Pending |
+| Sequential, concurrent and sustained memory benchmarking | [Memory Benchmark Report](../benchmarks/03.2-password-memory-benchmark.md) | Historical experiments complete |
+| Comparative statistical analysis | [Text report](../../benchmarks/results/password-memory-comparative-report.txt) / [JSON report](../../benchmarks/results/password-memory-comparative-report.json) | Complete with limitations |
+| Mathematical production capacity analysis | [Capacity analysis](../benchmarks/03.2-password-memory-benchmark.md#25-forward-and-reverse-capacity-planning) | Illustrative analysis complete; deployment validation pending |
+| Documentation QA, final acceptance and Git preservation | Pending | Not yet complete |
 
 ### 5.1 Raw Benchmark Evidence
 
@@ -132,14 +140,26 @@ The preliminary concurrency candidate is based on local experimental measurement
 - [Password Security Module](../../security.py)
 - [Password Security Tests](../../tests/test_security.py)
 - [Benchmark Implementation](../../benchmarks/benchmark_password_security.py)
-- [Sequential Memory Benchmark Implementation](../../benchmarks/benchmark_password_memory.py)
-- [Sequential Memory Benchmark Tests](../../tests/test_password_memory_benchmark.py)
+- [Memory Benchmark Implementation](../../benchmarks/benchmark_password_memory.py)
+- [Memory Benchmark Tests](../../tests/test_password_memory_benchmark.py)
+- [Comparative Analysis Module](../../benchmarks/comparative_password_memory.py)
+- [Comparative Analysis Tests](../../tests/test_comparative_password_memory.py)
 - [Password Security Experiments](../../experiments/password_security/)
 
 ### 5.3 Supporting Evidence
 
 - [User Model and Migration Screenshots](../images/feature-03/03.1/)
 - [Password Security Screenshots](../images/feature-03/03.2/)
+
+### 5.4 Formal Memory Evidence
+
+The formal dataset has 10 experiments, 1,400 operations, 360 batches and 5,487 samples. The original FM-03 shell exit code was not captured.
+
+- FM-01–04 hashing: [1 worker](../../benchmarks/results/memory-concurrent-hashing-w01-b20.txt), [2 workers](../../benchmarks/results/memory-concurrent-hashing-w02-b20.txt), [4 workers](../../benchmarks/results/memory-concurrent-hashing-w04-b20.txt), [8 workers](../../benchmarks/results/memory-concurrent-hashing-w08-b20.txt).
+- FM-05–08 verification: [1 worker](../../benchmarks/results/memory-concurrent-verification-w01-b20.txt), [2 workers](../../benchmarks/results/memory-concurrent-verification-w02-b20.txt), [4 workers](../../benchmarks/results/memory-concurrent-verification-w04-b20.txt), [8 workers](../../benchmarks/results/memory-concurrent-verification-w08-b20.txt).
+- FM-09–10 sustained: [hashing](../../benchmarks/results/memory-sustained-hashing-w04-b100.txt), [verification](../../benchmarks/results/memory-sustained-verification-w04-b100.txt).
+
+The comparative source and tests, these ten inputs, and the two comparative reports are locally present but untracked; they are not included in the current HEAD. Final Git preservation remains pending.
 
 ## 6. Reference Learning Materials
 
@@ -194,12 +214,14 @@ Expense_Tracker_Backend/
 ├── benchmarks/
 │   ├── benchmark_password_security.py
 │   ├── benchmark_password_memory.py
+│   ├── comparative_password_memory.py  (currently untracked)
 │   └── results/
 ├── experiments/
 │   └── password_security/
 ├── tests/
 │   ├── test_security.py
-│   └── test_password_memory_benchmark.py
+│   ├── test_password_memory_benchmark.py
+│   └── test_comparative_password_memory.py  (currently untracked)
 ├── docs/
 │   ├── implementation/
 │   ├── benchmarks/
@@ -213,10 +235,4 @@ Expense_Tracker_Backend/
 
 ## 10. Upcoming Development
 
-The next learning milestone is:
-
-**MEM-04 — Concurrent Password Memory Benchmarking**
-
-Sequential password memory measurement is complete. The next experiment will measure overlapping password operations; **MEM-05 — Infrastructure Capacity Planning** follows after concurrent measurements.
-
-Production capacity decisions will be based on measured evidence rather than assumptions.
+Complete documentation QA, final acceptance and Git preservation. Subsequent work includes registration and login, JWT authentication, and deployment-specific capacity validation, including CPU, cgroup memory, mixed traffic, queueing and request latency. The completed mathematical scenarios do not establish an operational concurrency limit.

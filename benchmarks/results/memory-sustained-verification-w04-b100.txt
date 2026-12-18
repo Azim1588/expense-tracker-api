@@ -1,0 +1,258 @@
+CONCURRENT PASSWORD MEMORY BENCHMARK REPORT
+====================================================================
+
+A. REPORT IDENTIFICATION
+  Workload                                  : Password verification
+  Workers                                   : 4
+  Completed batches                         : 100
+  Completed operations                      : 400
+
+B. RSS MEMORY SUMMARY (MiB)
+  Baseline RSS                              : 29.77 MiB
+  Maximum observed RSS                      : 286.70 MiB
+  Final RSS                                 : 19.34 MiB
+  Peak incremental RSS                      : 256.93 MiB
+  Experiment residual RSS                   : -10.43 MiB
+
+C. BATCH RSS STATISTICS (MiB)
+  Baseline RSS:
+    Count                : 100
+    Minimum              : 19.33 MiB
+    Maximum              : 30.39 MiB
+    Mean                 : 27.84 MiB
+    Median               : 30.23 MiB
+    Standard deviation   : 4.32 MiB
+  Peak RSS:
+    Count                : 100
+    Minimum              : 275.62 MiB
+    Maximum              : 286.70 MiB
+    Mean                 : 284.10 MiB
+    Median               : 286.52 MiB
+    Standard deviation   : 4.32 MiB
+  Final RSS:
+    Count                : 100
+    Minimum              : 19.33 MiB
+    Maximum              : 30.39 MiB
+    Mean                 : 27.76 MiB
+    Median               : 30.23 MiB
+    Standard deviation   : 4.37 MiB
+  Incremental RSS:
+    Count                : 100
+    Minimum              : 252.56 MiB
+    Maximum              : 256.56 MiB
+    Mean                 : 256.27 MiB
+    Median               : 256.30 MiB
+    Standard deviation   : 0.37 MiB
+  Residual RSS:
+    Count                : 100
+    Minimum              : -4.54 MiB
+    Maximum              : 0.26 MiB
+    Mean                 : -0.08 MiB
+    Median               : 0.00 MiB
+    Standard deviation   : 0.59 MiB
+
+D. BATCH DURATION (ms)
+  Duration statistics:
+    Count                : 100
+    Minimum              : 118.35 ms
+    Maximum              : 394.57 ms
+    Mean                 : 213.98 ms
+    Median               : 211.85 ms
+    Standard deviation   : 63.42 ms
+  P50                                       : 211.85 ms
+  P95                                       : 352.12 ms
+  P99                                       : 373.91 ms
+  Total active batch duration               : 21397.96 ms
+
+E. THROUGHPUT (operations/second)
+  Per-batch throughput:
+    Count                : 100
+    Minimum              : 10.14 ops/s
+    Maximum              : 33.80 ops/s
+    Mean                 : 20.31 ops/s
+    Median               : 18.88 ops/s
+    Standard deviation   : 5.76 ops/s
+  Aggregate active-batch throughput         : 18.69 ops/s
+
+F. MEMORY PREDICTION (MiB)
+  Expected memory per worker                : 64.00 MiB
+  Expected batch memory                     : 256.00 MiB
+  Mean observed batch memory                : 256.27 MiB
+  Mean observed memory per worker           : 64.07 MiB
+  Signed prediction error                   : 0.27 MiB
+  Absolute prediction error                 : 0.27 MiB
+  Percentage prediction error               : 0.1037%
+
+G. MEMORY GROWTH (MiB)
+  First batch baseline RSS                  : 29.77 MiB
+  Last batch baseline RSS                   : 19.33 MiB
+  Baseline RSS growth                       : -10.44 MiB
+  First batch final RSS                     : 30.03 MiB
+  Last batch final RSS                      : 19.33 MiB
+  Final RSS growth                          : -10.70 MiB
+  Experiment residual RSS                   : -10.43 MiB
+
+H. MEMORY SAMPLING QUALITY
+  Total memory samples                      : 1536
+  Measured adjacent-sample intervals        : 1436
+  Adjacent-sample interval statistics:
+    Count                : 1436
+    Minimum              : 0.21 ms
+    Maximum              : 30.35 ms
+    Mean                 : 14.35 ms
+    Median               : 15.46 ms
+    Standard deviation   : 3.44 ms
+
+I. BATCH DETAILS (one row per batch)
+Batch | Operations | Baseline MiB | Peak MiB | Incremental MiB | Final MiB | Residual MiB | Duration ms | Throughput ops/s | Samples
+    1 |          4 |        29.77 |   286.33 |          256.56 |     30.03 |        0.26 |      220.82 |            18.11 |      19
+    2 |          4 |        30.03 |   286.34 |          256.32 |     30.04 |        0.01 |      187.65 |            21.32 |      13
+    3 |          4 |        30.04 |   286.32 |          256.29 |     30.04 |        0.00 |      118.35 |            33.80 |       9
+    4 |          4 |        30.04 |   286.34 |          256.30 |     30.07 |        0.04 |      149.28 |            26.80 |      10
+    5 |          4 |        30.07 |   286.38 |          256.30 |     30.09 |        0.02 |      149.22 |            26.81 |      10
+    6 |          4 |        30.09 |   286.41 |          256.32 |     30.12 |        0.03 |      181.88 |            21.99 |      12
+    7 |          4 |        30.12 |   286.44 |          256.32 |     30.14 |        0.02 |      144.59 |            27.67 |      10
+    8 |          4 |        30.14 |   286.45 |          256.31 |     30.14 |        0.00 |      139.21 |            28.73 |      10
+    9 |          4 |        30.14 |   286.46 |          256.31 |     30.14 |        0.00 |      178.42 |            22.42 |      12
+   10 |          4 |        30.14 |   286.45 |          256.31 |     30.14 |        0.00 |      250.53 |            15.97 |      16
+   11 |          4 |        30.14 |   286.43 |          256.29 |     30.14 |        0.00 |      136.03 |            29.40 |      10
+   12 |          4 |        30.14 |   286.45 |          256.30 |     30.14 |        0.00 |      144.53 |            27.68 |      11
+   13 |          4 |        30.14 |   286.43 |          256.29 |     30.15 |        0.00 |      148.27 |            26.98 |      11
+   14 |          4 |        30.15 |   286.42 |          256.27 |     30.15 |        0.00 |      306.05 |            13.07 |      26
+   15 |          4 |        30.15 |   286.46 |          256.31 |     30.15 |        0.00 |      124.93 |            32.02 |       8
+   16 |          4 |        30.15 |   286.44 |          256.29 |     30.15 |        0.00 |      120.60 |            33.17 |       9
+   17 |          4 |        30.15 |   286.45 |          256.30 |     30.16 |        0.01 |      214.01 |            18.69 |      15
+   18 |          4 |        30.16 |   286.47 |          256.31 |     30.17 |        0.01 |      248.61 |            16.09 |      18
+   19 |          4 |        30.17 |   286.49 |          256.32 |     30.18 |        0.01 |      204.31 |            19.58 |      14
+   20 |          4 |        30.18 |   286.50 |          256.33 |     30.18 |        0.01 |      175.31 |            22.82 |      12
+   21 |          4 |        30.18 |   286.52 |          256.33 |     30.23 |        0.05 |      191.38 |            20.90 |      14
+   22 |          4 |        30.23 |   286.50 |          256.27 |     30.23 |        0.00 |      220.85 |            18.11 |      14
+   23 |          4 |        30.23 |   286.54 |          256.31 |     30.23 |        0.00 |      144.38 |            27.70 |      10
+   24 |          4 |        30.23 |   286.54 |          256.31 |     30.23 |        0.00 |      221.63 |            18.05 |      15
+   25 |          4 |        30.23 |   286.55 |          256.32 |     30.24 |        0.01 |      204.30 |            19.58 |      14
+   26 |          4 |        30.24 |   286.55 |          256.31 |     30.24 |        0.00 |      222.37 |            17.99 |      15
+   27 |          4 |        30.24 |   286.52 |          256.29 |     30.24 |        0.00 |      230.08 |            17.39 |      16
+   28 |          4 |        30.24 |   286.48 |          256.24 |     30.24 |        0.00 |      143.91 |            27.79 |      11
+   29 |          4 |        30.24 |   286.52 |          256.29 |     30.24 |        0.00 |      123.16 |            32.48 |       9
+   30 |          4 |        30.24 |   286.55 |          256.31 |     30.24 |        0.00 |      134.93 |            29.64 |      10
+   31 |          4 |        30.24 |   286.55 |          256.31 |     30.24 |        0.00 |      190.44 |            21.00 |      13
+   32 |          4 |        30.24 |   286.55 |          256.30 |     30.25 |        0.01 |      182.36 |            21.93 |      12
+   33 |          4 |        30.25 |   286.57 |          256.32 |     30.25 |        0.00 |      244.26 |            16.38 |      17
+   34 |          4 |        30.25 |   286.56 |          256.31 |     30.25 |        0.00 |      221.80 |            18.03 |      15
+   35 |          4 |        30.25 |   286.56 |          256.30 |     30.25 |        0.00 |      189.24 |            21.14 |      13
+   36 |          4 |        30.25 |   286.54 |          256.29 |     30.25 |        0.00 |      145.88 |            27.42 |      10
+   37 |          4 |        30.25 |   286.58 |          256.33 |     30.25 |        0.00 |      202.49 |            19.75 |      13
+   38 |          4 |        30.25 |   286.55 |          256.30 |     30.27 |        0.01 |      205.35 |            19.48 |      14
+   39 |          4 |        30.27 |   286.57 |          256.30 |     30.27 |        0.00 |      212.01 |            18.87 |      15
+   40 |          4 |        30.27 |   286.58 |          256.32 |     30.27 |        0.00 |      220.32 |            18.16 |      14
+   41 |          4 |        30.27 |   286.57 |          256.31 |     30.27 |        0.01 |      198.57 |            20.14 |      14
+   42 |          4 |        30.27 |   286.58 |          256.30 |     30.28 |        0.00 |      231.80 |            17.26 |      16
+   43 |          4 |        30.28 |   286.57 |          256.30 |     30.28 |        0.00 |      148.50 |            26.94 |      11
+   44 |          4 |        30.28 |   286.57 |          256.29 |     30.28 |        0.00 |      142.06 |            28.16 |       9
+   45 |          4 |        30.28 |   286.58 |          256.30 |     30.28 |        0.00 |      224.38 |            17.83 |      15
+   46 |          4 |        30.28 |   286.60 |          256.32 |     30.28 |        0.00 |      151.22 |            26.45 |      10
+   47 |          4 |        30.28 |   286.57 |          256.29 |     30.29 |        0.00 |      199.53 |            20.05 |      14
+   48 |          4 |        30.29 |   286.61 |          256.32 |     30.29 |        0.00 |      242.02 |            16.53 |      16
+   49 |          4 |        30.29 |   286.59 |          256.30 |     30.29 |        0.00 |      217.38 |            18.40 |      15
+   50 |          4 |        30.29 |   286.58 |          256.30 |     30.29 |        0.00 |      159.24 |            25.12 |      11
+   51 |          4 |        30.29 |   286.57 |          256.29 |     30.29 |        0.01 |      227.63 |            17.57 |      15
+   52 |          4 |        30.29 |   286.59 |          256.30 |     30.29 |        0.00 |      232.92 |            17.17 |      15
+   53 |          4 |        30.29 |   286.59 |          256.30 |     30.29 |        0.00 |      230.39 |            17.36 |      15
+   54 |          4 |        30.29 |   286.58 |          256.29 |     30.30 |        0.00 |      174.25 |            22.96 |      15
+   55 |          4 |        30.30 |   286.56 |          256.26 |     30.30 |        0.00 |      273.27 |            14.64 |      22
+   56 |          4 |        30.30 |   286.57 |          256.28 |     30.30 |        0.00 |      250.34 |            15.98 |      20
+   57 |          4 |        30.30 |   286.61 |          256.31 |     30.30 |        0.00 |      189.35 |            21.13 |      13
+   58 |          4 |        30.30 |   286.62 |          256.31 |     30.30 |        0.00 |      135.11 |            29.61 |       9
+   59 |          4 |        30.30 |   286.55 |          256.25 |     30.30 |        0.00 |      253.79 |            15.76 |      17
+   60 |          4 |        30.30 |   286.62 |          256.32 |     30.30 |        0.00 |      180.33 |            22.18 |      12
+   61 |          4 |        30.30 |   286.56 |          256.26 |     30.30 |        0.00 |      171.16 |            23.37 |      12
+   62 |          4 |        30.30 |   286.60 |          256.30 |     30.31 |        0.01 |      294.65 |            13.58 |      20
+   63 |          4 |        30.31 |   286.62 |          256.30 |     30.31 |        0.00 |      223.89 |            17.87 |      15
+   64 |          4 |        30.31 |   286.62 |          256.30 |     30.31 |        0.00 |      307.58 |            13.00 |      26
+   65 |          4 |        30.31 |   286.62 |          256.31 |     30.32 |        0.00 |      153.63 |            26.04 |      14
+   66 |          4 |        30.32 |   286.59 |          256.28 |     30.32 |        0.00 |      222.30 |            17.99 |      15
+   67 |          4 |        30.32 |   286.62 |          256.31 |     30.32 |        0.00 |      266.82 |            14.99 |      23
+   68 |          4 |        30.32 |   286.63 |          256.31 |     30.32 |        0.00 |      352.86 |            11.34 |      31
+   69 |          4 |        30.32 |   286.63 |          256.31 |     30.32 |        0.00 |      323.23 |            12.38 |      28
+   70 |          4 |        30.32 |   286.64 |          256.32 |     30.33 |        0.01 |      260.37 |            15.36 |      23
+   71 |          4 |        30.33 |   286.64 |          256.30 |     30.37 |        0.04 |      276.43 |            14.47 |      21
+   72 |          4 |        30.37 |   286.69 |          256.32 |     30.39 |        0.02 |      309.03 |            12.94 |      24
+   73 |          4 |        30.39 |   286.70 |          256.30 |     30.39 |        0.00 |      295.63 |            13.53 |      24
+   74 |          4 |        30.25 |   286.56 |          256.32 |     30.25 |        0.00 |      394.57 |            10.14 |      28
+   75 |          4 |        30.21 |   286.52 |          256.31 |     30.21 |        0.00 |      311.02 |            12.86 |      20
+   76 |          4 |        30.21 |   282.77 |          252.56 |     26.46 |       -3.75 |      304.61 |            13.13 |      20
+   77 |          4 |        26.46 |   282.77 |          256.31 |     21.92 |       -4.54 |      337.98 |            11.84 |      22
+   78 |          4 |        21.93 |   278.23 |          256.30 |     21.93 |        0.00 |      366.79 |            10.91 |      24
+   79 |          4 |        21.54 |   277.85 |          256.31 |     21.55 |        0.01 |      373.70 |            10.70 |      25
+   80 |          4 |        21.14 |   277.45 |          256.31 |     21.15 |        0.01 |      354.99 |            11.27 |      30
+   81 |          4 |        20.79 |   277.10 |          256.30 |     20.79 |        0.00 |      352.08 |            11.36 |      23
+   82 |          4 |        20.45 |   276.73 |          256.29 |     20.45 |        0.00 |      155.61 |            25.70 |      14
+   83 |          4 |        20.45 |   276.77 |          256.32 |     20.45 |        0.00 |      219.75 |            18.20 |      20
+   84 |          4 |        20.18 |   276.48 |          256.30 |     20.18 |        0.00 |      218.92 |            18.27 |      20
+   85 |          4 |        20.01 |   276.32 |          256.31 |     20.01 |        0.00 |      204.64 |            19.55 |      14
+   86 |          4 |        20.01 |   276.29 |          256.28 |     19.87 |       -0.14 |      208.50 |            19.18 |      14
+   87 |          4 |        19.87 |   276.17 |          256.30 |     19.87 |        0.00 |      226.65 |            17.65 |      17
+   88 |          4 |        19.86 |   276.14 |          256.27 |     19.86 |        0.00 |      132.36 |            30.22 |       9
+   89 |          4 |        19.88 |   276.17 |          256.29 |     19.49 |       -0.39 |      170.99 |            23.39 |      12
+   90 |          4 |        19.49 |   275.78 |          256.29 |     19.49 |        0.00 |      208.50 |            19.18 |      14
+   91 |          4 |        19.49 |   275.80 |          256.31 |     19.50 |        0.00 |      218.08 |            18.34 |      15
+   92 |          4 |        19.50 |   275.73 |          256.23 |     19.47 |       -0.03 |      211.69 |            18.90 |      14
+   93 |          4 |        19.47 |   275.77 |          256.30 |     19.47 |        0.00 |      227.02 |            17.62 |      15
+   94 |          4 |        19.43 |   275.75 |          256.31 |     19.44 |        0.00 |      218.66 |            18.29 |      14
+   95 |          4 |        19.41 |   275.70 |          256.30 |     19.41 |        0.00 |      146.99 |            27.21 |      10
+   96 |          4 |        19.41 |   275.69 |          256.28 |     19.41 |        0.00 |      137.56 |            29.08 |      10
+   97 |          4 |        19.36 |   275.64 |          256.28 |     19.36 |        0.00 |      140.32 |            28.51 |      10
+   98 |          4 |        19.33 |   275.63 |          256.30 |     19.34 |        0.00 |      200.22 |            19.98 |      13
+   99 |          4 |        19.34 |   275.62 |          256.28 |     19.34 |        0.00 |      221.34 |            18.07 |      15
+  100 |          4 |        19.33 |   275.64 |          256.31 |     19.33 |        0.00 |      221.02 |            18.10 |      15
+
+J. INTERPRETATION LIMITATIONS
+  Process RSS is process-wide and may include unrelated activity.
+  Sampled peak RSS can miss brief peaks between samples.
+  Batch durations are not individual request latencies.
+  Active-batch throughput excludes recovery intervals and is not
+  end-to-end HTTP throughput.
+  Short experiments cannot establish the absence of memory leaks.
+  Results depend on workload and runtime environment.
+  Small batch counts limit the reliability of percentiles.
+  Matching counts do not prove result-analysis provenance.
+
+REPRODUCIBILITY METADATA
+  Result models contain measured observations. Execution configuration and environment metadata are supplied separately when available.
+
+CLI REPRODUCIBILITY METADATA
+====================================================================
+  UTC experiment start                      : 2026-12-16T02:44:30Z
+  UTC experiment completion                 : 2026-12-16T02:45:41Z
+  Python version                            : 3.14.4
+  Operating system                          : Windows-11-10.0.26300-SP0
+  Machine architecture                      : AMD64
+  Logical CPU count                         : 12
+  Available CPU count                       : 12
+  Total host memory                         : 16057.16 MiB
+  Available host memory before execution    : 2346.54 MiB
+  Argon2-cffi version                       : 25.1.0
+  psutil version                            : 7.2.2
+  Actual workload mode                      : concurrent
+  Configured sampling interval              : 0.001000 seconds
+  Argon2 time cost                          : 3
+  Argon2 memory cost                        : 65536
+  Argon2 memory cost MiB                    : 64.00
+  Argon2 parallelism                        : 4
+  Argon2 hash length                        : 32
+  Argon2 salt length                        : 16
+  Argon2 type                               : ID
+  Actual workload                           : Password verification
+  Worker count                              : 4
+  Batch count                               : 100
+  Theoretical expected memory per worker    : 64.000000 MiB
+  Advisory memory safety configuration      : 65.000000 MiB per worker plus 512.000000 MiB available-memory reserve
+  Configured recovery interval              : 0.500000 seconds
+  Observed sampling intervals               : See concurrent batch sampling statistics
+
+CONFIGURATION AND OBSERVATION NOTES
+  Configured sampling/recovery intervals are requested settings.
+  Observed sampling intervals are calculated from recorded samples.
+  Theoretical memory values are planning assumptions.
+  Advisory safety estimates are not guarantees.
+  Actual measured RSS is process-wide and may include shared activity.

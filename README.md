@@ -39,6 +39,10 @@ and database migrations.
 - Centralized exception handling.
 - Dedicated test database isolation.
 - Automated unit and integration testing.
+- User model and Argon2id password hashing, verification and rehash-detection utilities.
+- Standalone password performance and memory benchmarking and capacity modeling.
+
+Registration, login, JWT authentication and production authentication resource controls are not yet implemented.
 
 ## Development Progress
 
@@ -47,17 +51,13 @@ and database migrations.
 | 00 | FastAPI Application Setup | Complete |
 | 01 | Expense CRUD API | Complete |
 | 02 | PostgreSQL Integration | Complete |
-| 03 | User Management and Authentication | Planned |
+| 03 | User Management and Authentication | In progress: user model and password utilities implemented; authentication endpoints pending |
 
 ## Testing Results
 
-![Tests](https://img.shields.io/badge/Tests-30%20Passed-brightgreen)
-![Coverage](https://img.shields.io/badge/Coverage-93%25-brightgreen)
+Accepted historical results: 876 full-repository tests, 407 original memory benchmark tests, 401 comparative tests and an overlapping 83-test capacity selection passed. These were not rerun for the documentation update and must not be added together.
 
-- Automated tests: 30 passed.
-- Failed tests: 0.
-- Overall statement coverage: 93%.
-- Dedicated PostgreSQL test database.
+Comparative-module coverage was 2745/2823 statements (97.24%) and 758/834 branch destinations (90.89%); these are not overall repository coverage. Database-using tests require an isolated PostgreSQL test database. See the [test matrix](docs/implementation/TEST_MATRIX.md) for scope and limitations.
 
 ## Implementation Documentation
 
@@ -66,20 +66,29 @@ Each feature follows the development workflow:
 Requirement → Logic → Code → Test → Document → Commit
 
 [View Implementation Journal](docs/implementation/README.md)
+
+Benchmark evidence: [password performance](docs/benchmarks/03.2-password-security-benchmark.md), [memory and capacity analysis](docs/benchmarks/03.2-password-memory-benchmark.md), [comparative text report](benchmarks/results/password-memory-comparative-report.txt) and [comparative JSON report](benchmarks/results/password-memory-comparative-report.json). Comparative source, tests and formal evidence are currently untracked pending final Git preservation.
+
+Formal design, concurrent and sustained experiments, comparative analysis and mathematical capacity scenarios are complete with limitations. Documentation QA, final acceptance, Git preservation and production deployment validation remain pending.
+
 ## API Endpoints
+
+Application-defined routes are listed below; FastAPI also provides its default documentation and OpenAPI endpoints.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | / | Welcome message |
 | GET | /health | Health check |
 | POST | /expenses/ | Create expense |
 | GET | /expenses/ | Retrieve expenses |
-| GET | /expenses/{id} | Retrieve expense by ID |
-| PUT | /expenses/{id} | Update expense |
-| DELETE | /expenses/{id} | Delete expense |
+| GET | /expenses/{expense_id} | Retrieve expense by ID |
+| PUT | /expenses/{expense_id} | Update expense |
+| DELETE | /expenses/{expense_id} | Delete expense |
+
+The health endpoint checks that the application responds; it does not check database connectivity. No application `GET /` route is defined.
 
 ## Backend Architecture
 
+```text
 Client
   |
 Uvicorn
@@ -93,6 +102,15 @@ SQLAlchemy
 Psycopg
   |
 PostgreSQL
+```
+
+The [application entry point](main.py) registers database exception handlers from [exceptions.py](exceptions.py); [database.py](database.py) reads its database URL from environment configuration and manages request-scoped sessions. The [User model](models.py) and [user migration](alembic/versions/5bb9ce684d09_create_users_table.py) provide the data foundation; [security.py](security.py) provides synchronous password utilities, not authentication routes.
+
+## Repository Structure
+
+- [Application entry point](main.py), [models](models.py), [schemas](schemas.py), [database](database.py), [exceptions](exceptions.py) and [security utilities](security.py).
+- [Migrations](alembic/versions/), [benchmarks and reports](benchmarks/), [tests](tests/) and [documentation](docs/).
+- [Comparative analysis](benchmarks/comparative_password_memory.py) and [its tests](tests/test_comparative_password_memory.py) are locally present but untracked.
 
 ## Implementation Practice
 

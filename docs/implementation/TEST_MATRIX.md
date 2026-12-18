@@ -2,6 +2,8 @@
 
 Check off only after running these against your *current* local application. Always use test data and record the database URL target **without printing passwords**.
 
+The notes and category-filter rows are retained as planned/reference checks; the current expense schema and routes do not implement those features.
+
 | Feature | Happy path | Failure / edge case | Database verification | Done? |
 |---|---|---|---|---|
 | POST create | 201, generated ID | 422 for negative amount | SELECT new record | ☐ |
@@ -30,15 +32,16 @@ Check off only after running these against your *current* local application. Alw
 ```sql
 \dt
 \d expenses
-SELECT id, name, amount, category, notes FROM expenses ORDER BY id DESC LIMIT 10;
+SELECT id, name, amount, category, date FROM expenses ORDER BY id DESC LIMIT 10;
 ```
 
 ## What a passing test tells you
 
 An HTTP status alone is not proof of persistence. A correct API result plus a database query (and, for writes, a restart check when relevant) gives stronger evidence that your layers work together.
+
 ## Feature 03.2 — Password Security
 
-The following 68-test results are the historical initial password security regression baseline. The current full-suite and sequential memory benchmark results are recorded in the next section.
+The following 68-test results are the historical initial password security regression baseline. The later accepted full-suite and memory benchmark results are recorded below.
 
 | Test Category | Tests | Status |
 |---|---:|---|
@@ -68,7 +71,7 @@ The following 68-test results are the historical initial password security regre
 - [Regression Results](../images/feature-03/03.2/08-regression-tests.png)
 - [Coverage Report](../images/feature-03/03.2/09-coverage-report.png)
 
-## Feature 03.2 — Sequential Password Memory Benchmark
+## Feature 03.2 — Historical Sequential Password Memory Benchmark
 
 | Quality check | Result |
 |---|---:|
@@ -80,6 +83,36 @@ The following 68-test results are the historical initial password security regre
 | Memory benchmark module statement coverage | 100% |
 | Dependency integrity (`pip check`) | No broken requirements |
 
-The latest local full-suite run completed in 16.22 seconds. An earlier supplied result listed 13.30 seconds; execution time varies between runs. Full behavioral correctness and branch coverage are not implied by 100% statement coverage.
+That historical local full-suite run completed in 16.22 seconds. An earlier supplied result listed 13.30 seconds; execution time varies between runs. Full behavioral correctness and branch coverage are not implied by 100% statement coverage.
 
 The focused tests include model immutability, memory monitoring and thread lifecycle, operation measurements, sequential workload execution, descriptive statistics, analysis, password workload integration, error propagation, console reporting, and startup-timeout simulation. See the [sequential memory benchmark report](../benchmarks/03.2-password-memory-benchmark.md) for experimental results and limitations.
+
+## Feature 03.2 — Later Memory, Comparative and Capacity Verification
+
+These are accepted historical results, not tests or coverage rerun during DOC-04. The selections overlap; do not add their counts.
+
+| Scope | Historical result |
+|---|---:|
+| Original memory benchmark focused tests | 407 passed |
+| Comparative analysis focused tests | 401 passed |
+| Full repository tests | 876 passed |
+| Focused capacity selection | 83 passed |
+| Original benchmark statements | 907/909 covered; 2 missing; 99.78% |
+| Original benchmark branch destinations | 257/260 covered; 3 missing; 98.85% |
+| Comparative statements | 2745/2823 covered; 78 missing; 97.24% |
+| Comparative branch destinations | 758/834 covered; 76 missing; 90.89% |
+| Comparative combined statements and branches | 3503/3657 covered; 95.79% |
+
+The original branch figure counts covered branch destinations, not source lines or partially covered `if` statements. Comparative combined coverage combines its own statement and branch destinations; it is not overall repository coverage. Statement coverage tracks executed statements; branch coverage tracks possible control-flow destinations. High coverage does not prove correctness, security or production readiness.
+
+| Area | Verification categories |
+|---|---|
+| Original memory benchmark | Monitoring and cleanup; sequential, concurrent and sustained workloads; measurement statistics; memory prediction; forward capacity and reverse sizing; CLI dispatch and output persistence. |
+| Comparative analysis | Legacy parsing, immutable models, dataset validation and formal integration; prediction errors, regression, workload comparison and computational scaling; sustained drift and MAD screening; text, JSON, CLI validation and existing-file protection. |
+| Capacity contracts | Forward reference scenarios, feasibility boundaries and invalid inputs; reverse sizing, exact rational boundaries, sufficiency and whole-MiB minimality; zero concurrency and forward/reverse consistency. |
+
+Formal integration tests may skip when the historical inputs are missing. Subprocess execution is exercised separately but its coverage has separate instrumentation limitations; some defensive branches remain uncovered. A branch shown unreachable under a particular supported-domain analysis is not proven universally unreachable. BUG-ENV-001, a Windows pytest temporary-directory cleanup concern, was not reproduced in later runs using unique temporary directories; that workaround is not a confirmed root-cause fix.
+
+Tests require an isolated test database: the test configuration requires `TEST_DATABASE_URL` to name `expense_test_db` and checks the actual database connection for database-using tests. Never use development or production data. See the [benchmark documentation](../benchmarks/03.2-password-memory-benchmark.md#29-reproduction-instructions) for reproduction precautions, the [original tests](../../tests/test_password_memory_benchmark.py), and the [comparative tests](../../tests/test_comparative_password_memory.py). The comparative source, tests and formal inputs remain untracked pending final Git preservation.
+
+Documentation QA, final acceptance and Git preservation remain pending; completed analytical work is not production deployment validation.
