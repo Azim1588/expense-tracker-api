@@ -67,9 +67,9 @@ Requirement → Logic → Code → Test → Document → Commit
 
 [View Implementation Journal](docs/implementation/README.md)
 
-Benchmark evidence: [password performance](docs/benchmarks/03.2-password-security-benchmark.md), [memory and capacity analysis](docs/benchmarks/03.2-password-memory-benchmark.md), [comparative text report](benchmarks/results/password-memory-comparative-report.txt) and [comparative JSON report](benchmarks/results/password-memory-comparative-report.json). Comparative source, tests and formal evidence are currently untracked pending final Git preservation.
+Benchmark evidence: [password performance](docs/benchmarks/03.2-password-security-benchmark.md), [memory and capacity analysis](docs/benchmarks/03.2-password-memory-benchmark.md), [comparative text report](benchmarks/results/password-memory-comparative-report.txt) and [comparative JSON report](benchmarks/results/password-memory-comparative-report.json). The comparative source, tests, ten formal input reports and two comparative reports are tracked in the accepted benchmark implementation commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`.
 
-Formal design, concurrent and sustained experiments, comparative analysis and mathematical capacity scenarios are complete with limitations. Documentation QA, final acceptance, Git preservation and production deployment validation remain pending.
+Formal design, concurrent and sustained experiments, comparative analysis and mathematical capacity scenarios are complete with limitations. Password utility acceptance, documentation closure and remote preservation are complete. Production deployment validation remains pending; these historical results do not establish production authentication capacity.
 
 ## API Endpoints
 
@@ -110,7 +110,7 @@ The [application entry point](main.py) registers database exception handlers fro
 
 - [Application entry point](main.py), [models](models.py), [schemas](schemas.py), [database](database.py), [exceptions](exceptions.py) and [security utilities](security.py).
 - [Migrations](alembic/versions/), [benchmarks and reports](benchmarks/), [tests](tests/) and [documentation](docs/).
-- [Comparative analysis](benchmarks/comparative_password_memory.py) and [its tests](tests/test_comparative_password_memory.py) are locally present but untracked.
+- [Comparative analysis](benchmarks/comparative_password_memory.py) and [its tests](tests/test_comparative_password_memory.py) are tracked in the accepted benchmark implementation commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`.
 
 ## Implementation Practice
 

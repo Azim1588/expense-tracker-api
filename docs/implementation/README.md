@@ -119,7 +119,7 @@ The preliminary concurrency candidate is based on local experimental measurement
 | Sequential, concurrent and sustained memory benchmarking | [Memory Benchmark Report](../benchmarks/03.2-password-memory-benchmark.md) | Historical experiments complete |
 | Comparative statistical analysis | [Text report](../../benchmarks/results/password-memory-comparative-report.txt) / [JSON report](../../benchmarks/results/password-memory-comparative-report.json) | Complete with limitations |
 | Mathematical production capacity analysis | [Capacity analysis](../benchmarks/03.2-password-memory-benchmark.md#25-forward-and-reverse-capacity-planning) | Illustrative analysis complete; deployment validation pending |
-| Documentation QA, final acceptance and Git preservation | Pending | Not yet complete |
+| Documentation QA, final acceptance and Git preservation | Complete with documented limitations | Benchmark implementation and evidence preserved in accepted commit `f8fd63c1cd59e78babc2a1bd34e449058137604a` |
 
 ### 5.1 Raw Benchmark Evidence
 
@@ -159,7 +159,7 @@ The formal dataset has 10 experiments, 1,400 operations, 360 batches and 5,487 s
 - FM-05–08 verification: [1 worker](../../benchmarks/results/memory-concurrent-verification-w01-b20.txt), [2 workers](../../benchmarks/results/memory-concurrent-verification-w02-b20.txt), [4 workers](../../benchmarks/results/memory-concurrent-verification-w04-b20.txt), [8 workers](../../benchmarks/results/memory-concurrent-verification-w08-b20.txt).
 - FM-09–10 sustained: [hashing](../../benchmarks/results/memory-sustained-hashing-w04-b100.txt), [verification](../../benchmarks/results/memory-sustained-verification-w04-b100.txt).
 
-The comparative source and tests, these ten inputs, and the two comparative reports are locally present but untracked; they are not included in the current HEAD. Final Git preservation remains pending.
+The comparative source and tests, these ten inputs, and the two comparative reports are tracked in the accepted benchmark implementation commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`.
 
 ## 6. Reference Learning Materials
 
@@ -214,14 +214,14 @@ Expense_Tracker_Backend/
 ├── benchmarks/
 │   ├── benchmark_password_security.py
 │   ├── benchmark_password_memory.py
-│   ├── comparative_password_memory.py  (currently untracked)
+│   ├── comparative_password_memory.py
 │   └── results/
 ├── experiments/
 │   └── password_security/
 ├── tests/
 │   ├── test_security.py
 │   ├── test_password_memory_benchmark.py
-│   └── test_comparative_password_memory.py  (currently untracked)
+│   └── test_comparative_password_memory.py
 ├── docs/
 │   ├── implementation/
 │   ├── benchmarks/
@@ -235,4 +235,4 @@ Expense_Tracker_Backend/
 
 ## 10. Upcoming Development
 
-Complete documentation QA, final acceptance and Git preservation. Subsequent work includes registration and login, JWT authentication, and deployment-specific capacity validation, including CPU, cgroup memory, mixed traffic, queueing and request latency. The completed mathematical scenarios do not establish an operational concurrency limit.
+Feature 03.2 password utilities and historical analyses are accepted with documented limitations. The formal benchmark evidence is preserved in commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`; documentation closure and remote preservation are complete. User registration is the next recommended implementation milestone; no Feature 03.3 identifier is established by the roadmap. Login, JWT management, password policy validation, automatic login-time rehashing, authentication resource controls, rate limiting, authentication observability and deployment-specific capacity validation remain future work. The completed mathematical scenarios do not establish an operational concurrency limit.
