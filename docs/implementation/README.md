@@ -21,6 +21,7 @@ Engineering decisions are supported by automated tests, experimental measurement
 | 02 | [PostgreSQL Integration](02-postgresql-integration.md) | Complete |
 | 03.1 | [User Model and Database Migration](03.1-user-model-and-migration.md) | Complete |
 | 03.2 | [Password Hashing and Security](03.2-password-security.md) | Password utilities and historical memory/capacity analysis complete; authentication and deployment validation pending |
+| 03.3 | [User Registration](03.3-user-registration.md) | Requirements approved; implementation pending |
 
 ## 3. Current Application Capabilities
 
@@ -235,4 +236,4 @@ Expense_Tracker_Backend/
 
 ## 10. Upcoming Development
 
-Feature 03.2 password utilities and historical analyses are accepted with documented limitations. The formal benchmark evidence is preserved in commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`; documentation closure and remote preservation are complete. User registration is the next recommended implementation milestone; no Feature 03.3 identifier is established by the roadmap. Login, JWT management, password policy validation, automatic login-time rehashing, authentication resource controls, rate limiting, authentication observability and deployment-specific capacity validation remain future work. The completed mathematical scenarios do not establish an operational concurrency limit.
+Feature 03.2 password utilities and historical analyses are accepted with documented limitations. The formal benchmark evidence is preserved in commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`; documentation closure and remote preservation are complete. Feature 03.3 — User Registration now has an established requirements identifier and approved requirements document, but registration implementation remains pending. The roadmap next step is REG-02, API contract design. Login, JWT management, password policy validation, automatic login-time rehashing, authentication resource controls, rate limiting, authentication observability and deployment-specific capacity validation remain future work. The completed mathematical scenarios do not establish an operational concurrency limit.

@@ -44,6 +44,8 @@ and database migrations.
 
 Registration, login, JWT authentication and production authentication resource controls are not yet implemented.
 
+Feature 03.3 — User Registration requirements are approved, while registration implementation remains pending. See the [registration requirements](docs/implementation/03.3-user-registration.md).
+
 ## Development Progress
 
 | Feature | Description | Status |
@@ -52,6 +54,7 @@ Registration, login, JWT authentication and production authentication resource c
 | 01 | Expense CRUD API | Complete |
 | 02 | PostgreSQL Integration | Complete |
 | 03 | User Management and Authentication | In progress: user model and password utilities implemented; authentication endpoints pending |
+| 03.3 | User Registration | Requirements approved; implementation pending |
 
 ## Testing Results
 

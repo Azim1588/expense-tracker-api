@@ -116,3 +116,23 @@ Formal integration tests may skip when the historical inputs are missing. Subpro
 Tests require an isolated test database: the test configuration requires `TEST_DATABASE_URL` to name `expense_test_db` and checks the actual database connection for database-using tests. Never use development or production data. See the [benchmark documentation](../benchmarks/03.2-password-memory-benchmark.md#29-reproduction-instructions) for reproduction precautions, the [original tests](../../tests/test_password_memory_benchmark.py), and the [comparative tests](../../tests/test_comparative_password_memory.py). The comparative source, tests, ten formal inputs and generated reports are tracked in the accepted benchmark implementation commit `f8fd63c1cd59e78babc2a1bd34e449058137604a`.
 
 Documentation QA, final acceptance and remote preservation are complete with documented limitations. The completed analytical work is not production deployment validation.
+
+## Feature 03.3 — User Registration
+
+Feature 03.3 requirements are approved and implementation is pending. The complete requirements, acceptance criteria, and traceability matrix are in [03.3-user-registration.md](03.3-user-registration.md).
+
+All registration tests listed below are planned or not executed. No registration test status may be marked passed before implementation and execution.
+
+| Registration area | Planned verification | AC identifiers | Status |
+|---|---|---|---|
+| Success and database persistence | HTTP 201 integration test; row count and generated fields | AC-REG-001–007 | Planned |
+| Email validation and normalization | Missing, null, empty, format, length, whitespace, and case tests | AC-REG-008–015 | Planned |
+| Password validation and preservation | Missing, null, Unicode, boundary, type, and whitespace tests | AC-REG-016–026 | Planned |
+| Duplicate identity and concurrency | Duplicate, case, whitespace, distinct-email, and concurrency tests | AC-REG-027–033, 059 | Planned |
+| Unknown and server-owned fields | Extra-field and unexpected-field tests | AC-REG-034–038 | Planned |
+| Credential confidentiality | Persistence, response, error, log, and salt verification tests | AC-REG-039–045 | Planned |
+| Hashing and database failures | Injected hashing, availability, timeout, integrity, rollback, and session tests | AC-REG-046–053 | Planned |
+| Regression compatibility | Full existing pytest suite | AC-REG-054 | Planned |
+| Performance and capacity | Latency, throughput, peak memory, sustained memory, and saturation measurements | AC-REG-055–058, 060 | Planned |
+
+The traceability matrix in the registration requirements document connects these 60 acceptance criteria to FR-REG-01–10 and NFR-REG-01–12. No registration capability is currently implemented or verified.
