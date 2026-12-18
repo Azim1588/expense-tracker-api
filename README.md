@@ -44,7 +44,7 @@ and database migrations.
 
 Registration, login, JWT authentication and production authentication resource controls are not yet implemented.
 
-Feature 03.3 — User Registration requirements are approved, while registration implementation remains pending. See the [registration requirements](docs/implementation/03.3-user-registration.md).
+Feature 03.3 — User Registration requirements, API contract, and security design are approved, while application implementation remains pending. The contract documents `POST /users/`, the four-field success response, structured safe errors, 41 architectural decisions, and 13 preliminary security risks. Technical implementation decisions remain unresolved, and production readiness has not been established. See the [registration requirements and API contract](docs/implementation/03.3-user-registration.md).
 
 ## Development Progress
 
@@ -54,7 +54,7 @@ Feature 03.3 — User Registration requirements are approved, while registration
 | 01 | Expense CRUD API | Complete |
 | 02 | PostgreSQL Integration | Complete |
 | 03 | User Management and Authentication | In progress: user model and password utilities implemented; authentication endpoints pending |
-| 03.3 | User Registration | Requirements approved; implementation pending |
+| 03.3 | User Registration | Requirements and API contract approved; implementation pending |
 
 ## Testing Results
 

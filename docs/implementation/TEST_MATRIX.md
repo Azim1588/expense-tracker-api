@@ -134,5 +134,13 @@ All registration tests listed below are planned or not executed. No registration
 | Hashing and database failures | Injected hashing, availability, timeout, integrity, rollback, and session tests | AC-REG-046–053 | Planned |
 | Regression compatibility | Full existing pytest suite | AC-REG-054 | Planned |
 | Performance and capacity | Latency, throughput, peak memory, sustained memory, and saturation measurements | AC-REG-055–058, 060 | Planned |
+| Approved API contract | Public POST route, no Location/JWT, exact success fields, UTC serialization, and OpenAPI verification | AC-REG-061–064, 072 | Planned |
+| Structured errors and security | Stable error shape/codes, safe unknown-field/body handling, and expense compatibility | AC-REG-065–067, 070 | Planned |
+| Unique and transaction outcomes | Confirmed uniqueness-only conflicts, rollback, committed persistence, and uncertain commits | AC-REG-068–069 | Planned |
+| Contract documentation | OpenAPI verification of the approved public registration contract | AC-REG-071 | Planned |
 
-The traceability matrix in the registration requirements document connects these 60 acceptance criteria to FR-REG-01–10 and NFR-REG-01–12. No registration capability is currently implemented or verified.
+The traceability matrix in the registration requirements document connects all 72 acceptance criteria to FR-REG-01–10, NFR-REG-01–12, and approved ADR/API-contract mappings. No registration capability is currently implemented or verified.
+
+### Feature 03.3 — Approved API Contract Verification
+
+REG-02 contract verification remains planned. Future tests must cover `POST /users/`, the `UserCreate` and `UserResponse` shapes, HTTP 201/422/409/500/503 outcomes, safe structured errors, normalized email behavior, credential exclusion, no JWT issuance, no Location header, UTC timestamps, and existing expense endpoint compatibility. The approved API contract is covered by AC-REG-061 through AC-REG-072 and remains unexecuted.
