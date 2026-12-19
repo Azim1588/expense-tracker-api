@@ -1,5 +1,5 @@
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from schemas import UserCreate
 
@@ -196,3 +196,258 @@ class TestUserCreateEmail:
 
         assert isinstance(result.email, str)
         assert result.email == expected_email
+
+
+def assert_rejected_password(test_input, expected_error):
+    payload = {
+        "email": "user@example.com",
+        "password": test_input,
+    }
+
+    with pytest.raises(ValidationError) as exc_info:
+        UserCreate.model_validate(payload)
+
+    errors = exc_info.value.errors(
+        include_input=False,
+        include_context=False,
+        include_url=False,
+    )
+
+    assert len(errors) == 1
+    assert errors[0]["loc"] == ("password",)
+    assert errors[0]["type"] == expected_error
+
+
+def assert_accepted_password(test_input):
+    result = UserCreate.model_validate({
+        "email": "user@example.com",
+        "password": test_input,
+    })
+
+    assert isinstance(result.password, SecretStr)
+    assert result.password.get_secret_value() == test_input
+    assert len(result.password.get_secret_value()) == len(test_input)
+
+    return result.password.get_secret_value()
+
+
+class TestUserCreatePassword:
+
+    def test_password_001_missing_password(self):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+            })
+
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ("password",)
+        assert errors[0]["type"] == "missing"
+
+    @pytest.mark.parametrize(
+        ("test_input", "expected_error"),
+        [
+            pytest.param(None, "null_not_allowed", id="PASS-UT-002"),
+            pytest.param(123, "invalid_type", id="PASS-UT-003"),
+            pytest.param(1.5, "invalid_type", id="PASS-UT-004"),
+            pytest.param(True, "invalid_type", id="PASS-UT-005"),
+            pytest.param(b"example secure password", "invalid_type", id="PASS-UT-006"),
+            pytest.param(bytearray(b"example secure password"), "invalid_type", id="PASS-UT-007"),
+            pytest.param(["example secure password"], "invalid_type", id="PASS-UT-008"),
+            pytest.param({"password": "example secure password"}, "invalid_type", id="PASS-UT-009"),
+            pytest.param(SecretStr("example secure password"), "invalid_type", id="PASS-UT-010"),
+        ],
+    )
+    def test_required_fields_and_strict_types(self, test_input, expected_error):
+        assert_rejected_password(test_input, expected_error)
+
+    @pytest.mark.parametrize(
+        ("length", "expected_error"),
+        [
+            pytest.param(0, "too_short", id="PASS-UT-011"),
+            pytest.param(1, "too_short", id="PASS-UT-012"),
+            pytest.param(14, "too_short", id="PASS-UT-013"),
+            pytest.param(129, "too_long", id="PASS-UT-018"),
+            pytest.param(256, "too_long", id="PASS-UT-019"),
+        ],
+    )
+    def test_password_length_rejected(self, length, expected_error):
+        test_input = "a" * length
+        assert len(test_input) == length
+        assert_rejected_password(test_input, expected_error)
+
+    @pytest.mark.parametrize(
+        "length",
+        [
+            pytest.param(15, id="PASS-UT-014"),
+            pytest.param(16, id="PASS-UT-015"),
+            pytest.param(127, id="PASS-UT-016"),
+            pytest.param(128, id="PASS-UT-017"),
+        ],
+    )
+    def test_password_length_accepted(self, length):
+        test_input = "a" * length
+        assert len(test_input) == length
+        assert_accepted_password(test_input)
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("MiXeD Case Password", id="PASS-UT-020"),
+            pytest.param(" leading space password", id="PASS-UT-021"),
+            pytest.param("trailing space password ", id="PASS-UT-022"),
+            pytest.param("  both whitespace  ", id="PASS-UT-023"),
+            pytest.param("password with internal spaces", id="PASS-UT-024"),
+            pytest.param("password\twith\ttabs", id="PASS-UT-025"),
+            pytest.param("password\nwith\nnewlines", id="PASS-UT-026"),
+            pytest.param("password\rwith\rreturns", id="PASS-UT-027"),
+        ],
+    )
+    def test_password_preservation(self, test_input):
+        assert_accepted_password(test_input)
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("\u0627\u0628\u062c\u062f\u0647\u0648\u0632\u062d\u0637\u064a\u0643\u0644\u0645\u0646\u0647", id="PASS-UT-028"),
+            pytest.param("\u4f60" * 15, id="PASS-UT-029"),
+            pytest.param("caf\u00e9" * 3 + "xyz", id="PASS-UT-030"),
+            pytest.param("\U0001f600" * 15, id="PASS-UT-031"),
+            pytest.param("caf\u00e9 password text", id="PASS-UT-032"),
+            pytest.param("cafe\u0301 password text", id="PASS-UT-033"),
+        ],
+    )
+    def test_unicode_password_preservation(self, test_input):
+        assert_accepted_password(test_input)
+        test_input.encode("utf-8")
+        if test_input == "cafe\u0301 password text":
+            assert test_input != "caf\u00e9 password text"
+
+    @pytest.mark.parametrize(
+        ("length", "expected_error"),
+        [
+            pytest.param(14, "too_short", id="PASS-UT-034"),
+            pytest.param(129, "too_long", id="PASS-UT-037"),
+        ],
+    )
+    def test_emoji_length_rejected(self, length, expected_error):
+        test_input = "\U0001f600" * length
+        assert len(test_input) == length
+        assert_rejected_password(test_input, expected_error)
+
+    @pytest.mark.parametrize(
+        "length",
+        [
+            pytest.param(15, id="PASS-UT-035"),
+            pytest.param(128, id="PASS-UT-036"),
+        ],
+    )
+    def test_emoji_length_accepted(self, length):
+        test_input = "\U0001f600" * length
+        assert len(test_input) == length
+        if length == 128:
+            assert len(test_input.encode("utf-8")) == 512
+        assert_accepted_password(test_input)
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("a" * 15 + "\ud800", id="PASS-UT-038"),
+            pytest.param("a" * 15 + "\udc00", id="PASS-UT-039"),
+            pytest.param("a" * 15 + "\ud83d\ude00", id="PASS-UT-040"),
+        ],
+    )
+    def test_malformed_unicode_rejected(self, test_input):
+        assert 15 <= len(test_input) <= 128
+        assert_rejected_password(test_input, "invalid_value")
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("a" * 15 + "\U0001f600", id="PASS-UT-041"),
+        ],
+    )
+    def test_valid_supplementary_character_accepted(self, test_input):
+        assert len(test_input) == 16
+        preserved = assert_accepted_password(test_input)
+        preserved.encode("utf-8")
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("a" * 15, id="PASS-UT-042"),
+            pytest.param("A" * 15, id="PASS-UT-043"),
+            pytest.param("1" * 15, id="PASS-UT-044"),
+            pytest.param("!" * 15, id="PASS-UT-045"),
+            pytest.param(" " * 15, id="PASS-UT-046"),
+        ],
+    )
+    def test_password_composition_policy(self, test_input):
+        assert_accepted_password(test_input)
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("representation-marker", id="PASS-UT-047"),
+        ],
+    )
+    def test_secretstr_validated_type(self, test_input):
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        assert isinstance(result.password, SecretStr)
+        assert result.password.get_secret_value() == test_input
+
+    def test_password_048_get_secret_value(self):
+        test_input = "representation-marker"
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        assert result.password.get_secret_value() == test_input
+
+    def test_password_049_string_representation_is_masked(self):
+        test_input = "representation-marker"
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        assert str(result.password) == "**********"
+        assert test_input not in str(result.password)
+
+    def test_password_050_object_representation_excludes_plaintext(self):
+        test_input = "representation-marker"
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        assert test_input not in repr(result)
+
+    def test_password_051_python_model_dump_remains_secretstr(self):
+        test_input = "representation-marker"
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        dumped = result.model_dump()
+        assert isinstance(dumped["password"], SecretStr)
+        assert dumped["password"].get_secret_value() == test_input
+
+    def test_password_052_json_model_dump_masks_password(self):
+        test_input = "representation-marker"
+        result = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": test_input,
+        })
+        import json
+        serialized = result.model_dump_json()
+        dumped = json.loads(serialized)
+
+        assert dumped["password"] == "**********"
+        assert test_input not in serialized
