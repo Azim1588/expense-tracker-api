@@ -1,12 +1,16 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     EmailStr,
     Field,
     SecretStr,
+    StrictBool,
+    StrictInt,
+    ValidatorFunctionWrapHandler,
     field_validator,
 )
 
@@ -149,3 +153,61 @@ class UserCreate(BaseModel):
             ) from None
 
         return value
+
+
+class UserResponse(BaseModel):
+    """Validate and serialize public user information."""
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    id: StrictInt
+    email: EmailStr
+    is_active: StrictBool
+    created_at: AwareDatetime = Field(strict=True)
+
+    @field_validator("email", mode="wrap")
+    @classmethod
+    def validate_canonical_email(
+        cls,
+        value: object,
+        handler: ValidatorFunctionWrapHandler,
+    ) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Email must be a string.")
+
+        if value != value.strip():
+            raise ValueError(
+                "Email contains surrounding whitespace."
+            )
+
+        if value != value.lower():
+            raise ValueError("Email is not lowercase.")
+
+        if "<" in value or ">" in value:
+            raise ValueError(
+                "Display-name format is not allowed."
+            )
+
+        if len(value) > 254:
+            raise ValueError(
+                "Email exceeds maximum length."
+            )
+
+        validated = handler(value)
+
+        if validated != value:
+            raise ValueError("Email is not canonical.")
+
+        return validated
+
+    @field_validator("created_at", mode="after")
+    @classmethod
+    def normalize_created_at(
+        cls,
+        value: datetime,
+    ) -> datetime:
+        return value.astimezone(timezone.utc)
