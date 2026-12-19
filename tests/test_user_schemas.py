@@ -1,4 +1,5 @@
 import pytest
+from collections import Counter
 from pydantic import SecretStr, ValidationError
 
 from schemas import UserCreate
@@ -451,3 +452,272 @@ class TestUserCreatePassword:
 
         assert dumped["password"] == "**********"
         assert test_input not in serialized
+
+
+def assert_validation_errors(payload, expected_errors):
+    with pytest.raises(ValidationError) as exc_info:
+        UserCreate.model_validate(payload)
+
+    errors = exc_info.value.errors(
+        include_input=False,
+        include_context=False,
+        include_url=False,
+    )
+
+    actual = Counter(
+        (tuple(error["loc"]), error["type"])
+        for error in errors
+    )
+
+    assert len(errors) == len(expected_errors)
+    assert actual == Counter(expected_errors)
+
+
+def assert_accepted_request(payload, expected_email):
+    result = UserCreate.model_validate(payload)
+
+    assert set(result.model_dump()) == {"email", "password"}
+    assert result.email == expected_email
+    assert isinstance(result.password, SecretStr)
+    assert result.password.get_secret_value() == payload["password"]
+
+
+class TestUserCreateInputContract:
+
+    @pytest.mark.parametrize(
+        ("payload", "expected_email"),
+        [
+            pytest.param(
+                {
+                    "email": "user@example.com",
+                    "password": "example secure password",
+                },
+                "user@example.com",
+                id="MASS-UT-001",
+            ),
+            pytest.param(
+                {
+                    "password": "example secure password",
+                    "email": "user@example.com",
+                },
+                "user@example.com",
+                id="MASS-UT-002",
+            ),
+            pytest.param(
+                {
+                    "email": "  USER@EXAMPLE.COM  ",
+                    "password": "example secure password",
+                },
+                "user@example.com",
+                id="MASS-UT-003",
+            ),
+        ],
+    )
+    def test_valid_request_contract(self, payload, expected_email):
+        assert_accepted_request(payload, expected_email)
+
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("id", 100, id="MASS-UT-004"),
+            pytest.param("password_hash", "synthetic-hash", id="MASS-UT-005"),
+            pytest.param("is_active", True, id="MASS-UT-006"),
+            pytest.param("is_active", False, id="MASS-UT-007"),
+            pytest.param("created_at", "2026-12-18T12:00:00Z", id="MASS-UT-008"),
+            pytest.param("role", "admin", id="MASS-UT-009"),
+            pytest.param("is_admin", True, id="MASS-UT-010"),
+            pytest.param("is_superuser", True, id="MASS-UT-011"),
+        ],
+    )
+    def test_protected_account_attributes(self, field, value):
+        payload = {
+            "email": "user@example.com",
+            "password": "example secure password",
+        }
+        payload[field] = value
+
+        assert_validation_errors(
+            payload,
+            [((field,), "extra_forbidden")],
+        )
+
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            pytest.param("username", "example-user", id="MASS-UT-012"),
+            pytest.param("unknown_field", "example", id="MASS-UT-013"),
+            pytest.param("unknown_field", None, id="MASS-UT-014"),
+            pytest.param("unknown_field", {"nested": "example"}, id="MASS-UT-015"),
+            pytest.param("unknown_field", ["example"], id="MASS-UT-016"),
+            pytest.param("Email", "other@example.com", id="MASS-UT-017"),
+            pytest.param("Password", "another synthetic password", id="MASS-UT-018"),
+        ],
+    )
+    def test_unexpected_fields(self, field, value):
+        payload = {
+            "email": "user@example.com",
+            "password": "example secure password",
+        }
+        payload[field] = value
+
+        assert_validation_errors(
+            payload,
+            [((field,), "extra_forbidden")],
+        )
+
+    @pytest.mark.parametrize(
+        ("extra_fields", "expected_count"),
+        [
+            pytest.param(
+                {"id": 100, "password_hash": "synthetic-hash"},
+                2,
+                id="MASS-UT-019",
+            ),
+            pytest.param(
+                {"is_active": True, "created_at": "2026-12-18T12:00:00Z"},
+                2,
+                id="MASS-UT-020",
+            ),
+            pytest.param(
+                {"role": "admin", "is_admin": True, "is_superuser": True},
+                3,
+                id="MASS-UT-021",
+            ),
+            pytest.param(
+                {
+                    "id": 100,
+                    "password_hash": "synthetic-hash",
+                    "is_active": True,
+                    "created_at": "2026-12-18T12:00:00Z",
+                    "role": "admin",
+                    "is_admin": True,
+                },
+                6,
+                id="MASS-UT-022",
+            ),
+        ],
+    )
+    def test_multiple_unauthorized_fields(self, extra_fields, expected_count):
+        payload = {
+            "email": "user@example.com",
+            "password": "example secure password",
+        }
+        payload.update(extra_fields)
+
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate(payload)
+
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+
+        actual = Counter(
+            (tuple(error["loc"]), error["type"])
+            for error in errors
+        )
+        expected = Counter(
+            ((field,), "extra_forbidden")
+            for field in extra_fields
+        )
+
+        assert len(errors) == expected_count
+        assert actual == expected
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            pytest.param(None, id="MASS-UT-023"),
+            pytest.param([], id="MASS-UT-024"),
+            pytest.param(["example"], id="MASS-UT-025"),
+            pytest.param("example", id="MASS-UT-026"),
+            pytest.param(123, id="MASS-UT-027"),
+            pytest.param(True, id="MASS-UT-028"),
+            pytest.param(b"example", id="MASS-UT-029"),
+        ],
+    )
+    def test_invalid_top_level_request_structures(self, payload):
+        assert_validation_errors(
+            payload,
+            [((), "model_type")],
+        )
+
+    @pytest.mark.parametrize(
+        ("payload", "expected_errors"),
+        [
+            pytest.param(
+                {},
+                [
+                    (("email",), "missing"),
+                    (("password",), "missing"),
+                ],
+                id="MASS-UT-030",
+            ),
+            pytest.param(
+                {
+                    "email": "invalid-email",
+                    "password": "short",
+                },
+                [
+                    (("email",), "value_error"),
+                    (("password",), "too_short"),
+                ],
+                id="MASS-UT-031",
+            ),
+            pytest.param(
+                {
+                    "email": "user@example.com",
+                    "id": 100,
+                },
+                [
+                    (("password",), "missing"),
+                    (("id",), "extra_forbidden"),
+                ],
+                id="MASS-UT-032",
+            ),
+            pytest.param(
+                {
+                    "password": "example secure password",
+                    "role": "admin",
+                },
+                [
+                    (("email",), "missing"),
+                    (("role",), "extra_forbidden"),
+                ],
+                id="MASS-UT-033",
+            ),
+            pytest.param(
+                {
+                    "email": None,
+                    "password": None,
+                    "id": 100,
+                },
+                [
+                    (("email",), "null_not_allowed"),
+                    (("password",), "null_not_allowed"),
+                    (("id",), "extra_forbidden"),
+                ],
+                id="MASS-UT-034",
+            ),
+            pytest.param(
+                {
+                    "email": 123,
+                    "password": 456,
+                    "role": "admin",
+                },
+                [
+                    (("email",), "invalid_type"),
+                    (("password",), "invalid_type"),
+                    (("role",), "extra_forbidden"),
+                ],
+                id="MASS-UT-035",
+            ),
+        ],
+    )
+    def test_simultaneous_validation_failures(
+        self,
+        payload,
+        expected_errors,
+    ):
+        assert_validation_errors(payload, expected_errors)
