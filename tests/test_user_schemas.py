@@ -2458,3 +2458,222 @@ class TestUserSchemaCompatibility:
             assert len(response.email) == 254
         assert snapshot_compatibility_orm(user) == original_attributes
         assert inspect(user).transient
+
+
+class TestUserSchemaContract:
+
+    @staticmethod
+    def user_create_validation_schema():
+        return UserCreate.model_json_schema(mode="validation")
+
+    @staticmethod
+    def user_create_serialization_schema():
+        return UserCreate.model_json_schema(mode="serialization")
+
+    @staticmethod
+    def user_response_validation_schema():
+        return UserResponse.model_json_schema(mode="validation")
+
+    @staticmethod
+    def user_response_serialization_schema():
+        return UserResponse.model_json_schema(mode="serialization")
+
+    @staticmethod
+    def assert_non_nullable_scalar(property_schema, expected_type):
+        assert property_schema["type"] == expected_type
+        assert expected_type != "null"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-001")])
+    def test_usercreate_root_is_object(self, unused):
+        assert self.user_create_validation_schema()["type"] == "object"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-002")])
+    def test_usercreate_exact_properties(self, unused):
+        assert set(self.user_create_validation_schema()["properties"]) == {
+            "email",
+            "password",
+        }
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-003")])
+    def test_usercreate_required_fields(self, unused):
+        assert set(self.user_create_validation_schema()["required"]) == {
+            "email",
+            "password",
+        }
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-004")])
+    def test_usercreate_additional_properties_false(self, unused):
+        assert self.user_create_validation_schema()["additionalProperties"] is False
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-005")])
+    def test_usercreate_email_type(self, unused):
+        assert self.user_create_validation_schema()["properties"]["email"]["type"] == "string"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-006")])
+    def test_usercreate_email_format(self, unused):
+        assert self.user_create_validation_schema()["properties"]["email"]["format"] == "email"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-007")])
+    def test_usercreate_password_type(self, unused):
+        assert self.user_create_validation_schema()["properties"]["password"]["type"] == "string"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-008")])
+    def test_usercreate_password_min_length(self, unused):
+        assert self.user_create_validation_schema()["properties"]["password"]["minLength"] == 15
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-009")])
+    def test_usercreate_password_max_length(self, unused):
+        assert self.user_create_validation_schema()["properties"]["password"]["maxLength"] == 128
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-010")])
+    def test_usercreate_password_write_only(self, unused):
+        assert self.user_create_validation_schema()["properties"]["password"]["writeOnly"] is True
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-011")])
+    def test_usercreate_password_format(self, unused):
+        assert self.user_create_validation_schema()["properties"]["password"]["format"] == "password"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-012")])
+    def test_usercreate_properties_are_non_nullable(self, unused):
+        properties = self.user_create_validation_schema()["properties"]
+        self.assert_non_nullable_scalar(properties["email"], "string")
+        self.assert_non_nullable_scalar(properties["password"], "string")
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-013")])
+    def test_usercreate_server_properties_excluded(self, unused):
+        properties = set(self.user_create_validation_schema()["properties"])
+        protected = {
+            "id",
+            "password_hash",
+            "is_active",
+            "created_at",
+            "role",
+            "is_admin",
+            "is_superuser",
+            "token",
+        }
+        assert properties.isdisjoint(protected)
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-014")])
+    def test_usercreate_has_no_property_defaults(self, unused):
+        properties = self.user_create_validation_schema()["properties"]
+        assert "default" not in properties["email"]
+        assert "default" not in properties["password"]
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-015")])
+    def test_userresponse_root_is_object(self, unused):
+        assert self.user_response_serialization_schema()["type"] == "object"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-016")])
+    def test_userresponse_exact_properties(self, unused):
+        assert set(self.user_response_serialization_schema()["properties"]) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-017")])
+    def test_userresponse_required_fields(self, unused):
+        assert set(self.user_response_serialization_schema()["required"]) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-018")])
+    def test_userresponse_id_type(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["id"]["type"] == "integer"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-019")])
+    def test_userresponse_email_type(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["email"]["type"] == "string"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-020")])
+    def test_userresponse_email_format(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["email"]["format"] == "email"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-021")])
+    def test_userresponse_status_type(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["is_active"]["type"] == "boolean"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-022")])
+    def test_userresponse_timestamp_type(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["created_at"]["type"] == "string"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-023")])
+    def test_userresponse_timestamp_format(self, unused):
+        assert self.user_response_serialization_schema()["properties"]["created_at"]["format"] == "date-time"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-024")])
+    def test_userresponse_properties_are_non_nullable(self, unused):
+        properties = self.user_response_serialization_schema()["properties"]
+        expected_types = {
+            "id": "integer",
+            "email": "string",
+            "is_active": "boolean",
+            "created_at": "string",
+        }
+        for name, expected_type in expected_types.items():
+            self.assert_non_nullable_scalar(
+                properties[name],
+                expected_type,
+            )
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-025")])
+    def test_userresponse_credentials_excluded(self, unused):
+        properties = set(self.user_response_serialization_schema()["properties"])
+        assert "password" not in properties
+        assert "password_hash" not in properties
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-026")])
+    def test_userresponse_privilege_properties_excluded(self, unused):
+        properties = set(self.user_response_serialization_schema()["properties"])
+        assert properties.isdisjoint({"role", "is_admin", "is_superuser", "token"})
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-027")])
+    def test_usercreate_validation_mode_contract(self, unused):
+        schema = self.user_create_validation_schema()
+        assert schema["type"] == "object"
+        assert set(schema["required"]) == {"email", "password"}
+        assert set(schema["properties"]) == {"email", "password"}
+        assert schema["additionalProperties"] is False
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-028")])
+    def test_usercreate_serialization_mode_metadata(self, unused):
+        schema = self.user_create_serialization_schema()
+        password = schema["properties"]["password"]
+        assert password["type"] == "string"
+        assert password["format"] == "password"
+        assert password["minLength"] == 15
+        assert password["maxLength"] == 128
+        assert password["writeOnly"] is True
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-029")])
+    def test_userresponse_validation_mode_inventory(self, unused):
+        schema = self.user_response_validation_schema()
+        assert set(schema["properties"]) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+        assert set(schema["required"]) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="JSC-UT-030")])
+    def test_userresponse_serialization_mode_inventory(self, unused):
+        schema = self.user_response_serialization_schema()
+        assert set(schema["properties"]) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+        assert "password" not in schema["properties"]
+        assert "password_hash" not in schema["properties"]
