@@ -1,6 +1,7 @@
 import pytest
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+import json
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import inspect
 
@@ -1122,4 +1123,339 @@ class TestUserResponseAttributes:
             "is_active": user.is_active,
             "created_at": user.created_at,
         } == original_attributes
+        assert inspect(user).transient
+
+
+class TestUserResponseTimestamp:
+
+    @pytest.mark.parametrize(
+        ("test_input", "expected"),
+        [
+            pytest.param(
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-001",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 13, 0, tzinfo=timezone(timedelta(hours=1))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-002",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 6, 0, tzinfo=timezone(timedelta(hours=-6))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-003",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 17, 30, tzinfo=timezone(timedelta(hours=5, minutes=30))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-004",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 17, 45, tzinfo=timezone(timedelta(hours=5, minutes=45))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-005",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 8, 30, tzinfo=timezone(timedelta(hours=-3, minutes=-30))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-006",
+            ),
+            pytest.param(
+                datetime(2026, 12, 19, 2, 0, tzinfo=timezone(timedelta(hours=14))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-007",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 0, 0, tzinfo=timezone(timedelta(hours=-12))),
+                datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
+                id="TIME-UT-008",
+            ),
+        ],
+    )
+    def test_timezone_normalization(self, test_input, expected):
+        payload = baseline_response_payload()
+        payload["created_at"] = test_input
+        result = UserResponse.model_validate(payload)
+
+        assert isinstance(result.created_at, datetime)
+        assert result.created_at.tzinfo is timezone.utc
+        assert result.created_at.utcoffset() == timedelta(0)
+        assert result.created_at == expected
+        assert result.created_at.microsecond == expected.microsecond
+
+    @pytest.mark.parametrize(
+        ("test_input", "expected"),
+        [
+            pytest.param(
+                datetime(2026, 12, 18, 1, 0, tzinfo=timezone(timedelta(hours=3))),
+                datetime(2026, 12, 17, 22, 0, tzinfo=timezone.utc),
+                id="TIME-UT-009",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 23, 0, tzinfo=timezone(timedelta(hours=-3))),
+                datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc),
+                id="TIME-UT-010",
+            ),
+            pytest.param(
+                datetime(2026, 12, 1, 1, 0, tzinfo=timezone(timedelta(hours=3))),
+                datetime(2026, 11, 30, 22, 0, tzinfo=timezone.utc),
+                id="TIME-UT-011",
+            ),
+            pytest.param(
+                datetime(2026, 1, 1, 1, 0, tzinfo=timezone(timedelta(hours=3))),
+                datetime(2025, 12, 31, 22, 0, tzinfo=timezone.utc),
+                id="TIME-UT-012",
+            ),
+            pytest.param(
+                datetime(2024, 3, 1, 1, 0, tzinfo=timezone(timedelta(hours=3))),
+                datetime(2024, 2, 29, 22, 0, tzinfo=timezone.utc),
+                id="TIME-UT-013",
+            ),
+        ],
+    )
+    def test_calendar_boundary_conversion(self, test_input, expected):
+        payload = baseline_response_payload()
+        payload["created_at"] = test_input
+        result = UserResponse.model_validate(payload)
+
+        assert result.created_at.tzinfo is timezone.utc
+        assert result.created_at.year == expected.year
+        assert result.created_at.month == expected.month
+        assert result.created_at.day == expected.day
+        assert result.created_at.hour == expected.hour
+        assert result.created_at.minute == expected.minute
+        assert result.created_at == expected
+
+    @pytest.mark.parametrize(
+        ("test_input", "expected"),
+        [
+            pytest.param(
+                datetime(2026, 12, 18, 12, 0, 0, 123456, tzinfo=timezone.utc),
+                datetime(2026, 12, 18, 12, 0, 0, 123456, tzinfo=timezone.utc),
+                id="TIME-UT-014",
+            ),
+            pytest.param(
+                datetime(
+                    2026,
+                    12,
+                    18,
+                    17,
+                    30,
+                    0,
+                    654321,
+                    tzinfo=timezone(timedelta(hours=5, minutes=30)),
+                ),
+                datetime(2026, 12, 18, 12, 0, 0, 654321, tzinfo=timezone.utc),
+                id="TIME-UT-015",
+            ),
+            pytest.param(
+                datetime(2026, 12, 18, 12, 0, 0, 999999, tzinfo=timezone.utc),
+                datetime(2026, 12, 18, 12, 0, 0, 999999, tzinfo=timezone.utc),
+                id="TIME-UT-016",
+            ),
+        ],
+    )
+    def test_timestamp_precision(self, test_input, expected):
+        payload = baseline_response_payload()
+        payload["created_at"] = test_input
+        result = UserResponse.model_validate(payload)
+
+        assert result.created_at.tzinfo is timezone.utc
+        assert result.created_at.microsecond == expected.microsecond
+        assert result.created_at == expected
+
+    @pytest.mark.parametrize(
+        "test_input",
+        [
+            pytest.param(datetime(2026, 12, 18, 12, 0), id="TIME-UT-017"),
+            pytest.param(datetime(2026, 12, 18, 12, 0, tzinfo=None), id="TIME-UT-018"),
+            pytest.param(FIXED_CREATED_AT.replace(tzinfo=None), id="TIME-UT-019"),
+        ],
+    )
+    def test_naive_datetime_rejected(self, test_input):
+        payload = baseline_response_payload()
+        payload["created_at"] = test_input
+        assert_rejected_response(
+            payload,
+            ("created_at",),
+            "timezone_aware",
+        )
+
+    @pytest.mark.parametrize(
+        "test_input",
+        [
+            pytest.param("2026-12-18T12:00:00Z", id="TIME-UT-020"),
+            pytest.param("2026-12-18T06:00:00-06:00", id="TIME-UT-021"),
+            pytest.param(1797595200, id="TIME-UT-022"),
+            pytest.param(1797595200.5, id="TIME-UT-023"),
+            pytest.param(date(2026, 12, 18), id="TIME-UT-024"),
+            pytest.param(True, id="TIME-UT-025"),
+            pytest.param(b"2026-12-18T12:00:00Z", id="TIME-UT-026"),
+        ],
+    )
+    def test_strict_datetime_types_rejected(self, test_input):
+        payload = baseline_response_payload()
+        payload["created_at"] = test_input
+        assert_rejected_response(
+            payload,
+            ("created_at",),
+            "datetime_type",
+        )
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="TIME-UT-027"),
+        ],
+    )
+    def test_utc_json_serialization(self, unused):
+        payload = baseline_response_payload()
+        result = UserResponse.model_validate(payload)
+        dumped = result.model_dump()
+        serialized = json.loads(result.model_dump_json())
+
+        assert isinstance(dumped["created_at"], datetime)
+        assert isinstance(serialized["created_at"], str)
+        assert serialized["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+        assert set(result.model_dump()) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="TIME-UT-028"),
+        ],
+    )
+    def test_offset_json_serialization(self, unused):
+        payload = baseline_response_payload()
+        payload["created_at"] = datetime(
+            2026,
+            12,
+            18,
+            6,
+            0,
+            tzinfo=timezone(timedelta(hours=-6)),
+        )
+        result = UserResponse.model_validate(payload)
+        dumped = result.model_dump()
+        serialized = json.loads(result.model_dump_json())
+
+        assert isinstance(dumped["created_at"], datetime)
+        assert serialized["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+        assert "-06:00" not in serialized["created_at"]
+        assert set(result.model_dump()) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="TIME-UT-029"),
+        ],
+    )
+    def test_microsecond_json_serialization(self, unused):
+        payload = baseline_response_payload()
+        payload["created_at"] = datetime(
+            2026,
+            12,
+            18,
+            17,
+            30,
+            0,
+            123456,
+            tzinfo=timezone(timedelta(hours=5, minutes=30)),
+        )
+        result = UserResponse.model_validate(payload)
+        dumped = result.model_dump()
+        serialized = json.loads(result.model_dump_json())
+
+        assert isinstance(dumped["created_at"], datetime)
+        assert dumped["created_at"].microsecond == 123456
+        assert serialized["created_at"] in {
+            "2026-12-18T12:00:00.123456Z",
+            "2026-12-18T12:00:00.123456+00:00",
+        }
+        assert set(result.model_dump()) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="TIME-UT-030"),
+        ],
+    )
+    def test_orm_timestamp_source_integrity(self, unused):
+        source_timestamp = datetime(
+            2026,
+            12,
+            18,
+            6,
+            0,
+            0,
+            tzinfo=timezone(timedelta(hours=-6)),
+        )
+        original_object = source_timestamp
+        original_timezone = source_timestamp.tzinfo
+        original_offset = source_timestamp.utcoffset()
+        original_wall_components = (
+            source_timestamp.year,
+            source_timestamp.month,
+            source_timestamp.day,
+            source_timestamp.hour,
+            source_timestamp.minute,
+            source_timestamp.second,
+        )
+        original_microsecond = source_timestamp.microsecond
+
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-hash",
+            is_active=True,
+            created_at=source_timestamp,
+        )
+
+        assert inspect(user).transient
+
+        response = UserResponse.model_validate(user)
+
+        assert response.created_at == datetime(
+            2026,
+            12,
+            18,
+            12,
+            0,
+            tzinfo=timezone.utc,
+        )
+        assert response.created_at.tzinfo is timezone.utc
+        assert user.created_at is original_object
+        assert user.created_at.tzinfo is original_timezone
+        assert user.created_at.utcoffset() == original_offset
+        assert (
+            user.created_at.year,
+            user.created_at.month,
+            user.created_at.day,
+            user.created_at.hour,
+            user.created_at.minute,
+            user.created_at.second,
+        ) == original_wall_components
+        assert user.created_at.microsecond == original_microsecond
         assert inspect(user).transient
