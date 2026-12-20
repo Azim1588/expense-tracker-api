@@ -1459,3 +1459,608 @@ class TestUserResponseTimestamp:
         ) == original_wall_components
         assert user.created_at.microsecond == original_microsecond
         assert inspect(user).transient
+
+
+SYNTHETIC_SECRET_MARKER = "SyntheticSecretMarker2026!"
+SYNTHETIC_HASH_MARKER = "SyntheticHashMarker2026"
+SYNTHETIC_TOKEN_MARKER = "SyntheticTokenMarker2026"
+SYNTHETIC_ROLE_MARKER = "SyntheticRoleMarker2026"
+SYNTHETIC_FIELD_MARKER = "SyntheticFieldMarker2026"
+INVALID_PASSWORD_MARKER = "ShortSecret!"
+
+EXPECTED_PUBLIC_FIELDS = {
+    "id",
+    "email",
+    "is_active",
+    "created_at",
+}
+
+
+assert len(INVALID_PASSWORD_MARKER) < 15
+
+
+def assert_exact_public_response(response):
+    python_dump = response.model_dump()
+    json_dump = response.model_dump(mode="json")
+    serialized = response.model_dump_json()
+    parsed = json.loads(serialized)
+
+    assert set(python_dump) == EXPECTED_PUBLIC_FIELDS
+    assert set(json_dump) == EXPECTED_PUBLIC_FIELDS
+    assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+    assert type(python_dump["id"]) is int
+    assert python_dump["id"] == 100
+    assert type(python_dump["email"]) is str
+    assert python_dump["email"] == "user@example.com"
+    assert type(python_dump["is_active"]) is bool
+    assert python_dump["is_active"] is True
+    assert isinstance(python_dump["created_at"], datetime)
+    assert python_dump["created_at"] == FIXED_CREATED_AT
+    assert python_dump["created_at"].tzinfo is timezone.utc
+    assert isinstance(json_dump["created_at"], str)
+    assert json_dump["created_at"] in {
+        "2026-12-18T12:00:00Z",
+        "2026-12-18T12:00:00+00:00",
+    }
+    assert isinstance(parsed["created_at"], str)
+    assert parsed["created_at"] in {
+        "2026-12-18T12:00:00Z",
+        "2026-12-18T12:00:00+00:00",
+    }
+    assert json_dump["id"] == 100
+    assert type(json_dump["id"]) is int
+    assert json_dump["email"] == "user@example.com"
+    assert type(json_dump["email"]) is str
+    assert json_dump["is_active"] is True
+    assert type(json_dump["is_active"]) is bool
+    assert parsed["id"] == 100
+    assert type(parsed["id"]) is int
+    assert parsed["email"] == "user@example.com"
+    assert type(parsed["email"]) is str
+    assert parsed["is_active"] is True
+    assert type(parsed["is_active"]) is bool
+
+    return python_dump, json_dump, parsed, serialized
+
+
+class TestUserSchemaSecurity:
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-001")])
+    def test_sec_001_usercreate_str_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        represented = str(user_create)
+        assert SYNTHETIC_SECRET_MARKER not in represented
+        assert "********" in represented
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-002")])
+    def test_sec_002_usercreate_repr_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        represented = repr(user_create)
+        assert SYNTHETIC_SECRET_MARKER not in represented
+        assert "********" in represented
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-003")])
+    def test_sec_003_usercreate_f_string_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        represented = f"{user_create}"
+        assert SYNTHETIC_SECRET_MARKER not in represented
+        assert "********" in represented
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-004")])
+    def test_sec_004_usercreate_python_dump_preserves_secretstr(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        dumped = user_create.model_dump()
+        assert isinstance(dumped["password"], SecretStr)
+        assert dumped["password"].get_secret_value() == SYNTHETIC_SECRET_MARKER
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-005")])
+    def test_sec_005_usercreate_dump_repr_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        represented = repr(user_create.model_dump())
+        assert SYNTHETIC_SECRET_MARKER not in represented
+        assert "********" in represented
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-006")])
+    def test_sec_006_usercreate_json_dump_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        dumped = user_create.model_dump(mode="json")
+        assert dumped["password"] == "**********"
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-007")])
+    def test_sec_007_usercreate_complete_json_masked(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        serialized = user_create.model_dump_json()
+        parsed = json.loads(serialized)
+
+        assert parsed["password"] == "**********"
+        assert SYNTHETIC_SECRET_MARKER not in serialized
+
+    @pytest.mark.parametrize("unused", [pytest.param(None, id="SEC-UT-008")])
+    def test_sec_008_usercreate_secret_value_preserved(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": SYNTHETIC_SECRET_MARKER,
+        })
+
+        assert user_create.password.get_secret_value() == SYNTHETIC_SECRET_MARKER
+
+    @pytest.mark.parametrize(
+        ("extra_attributes", "sensitive_markers"),
+        [
+            pytest.param({"password": SYNTHETIC_SECRET_MARKER}, {SYNTHETIC_SECRET_MARKER}, id="SEC-UT-009"),
+            pytest.param({"password_hash": SYNTHETIC_HASH_MARKER}, {SYNTHETIC_HASH_MARKER}, id="SEC-UT-010"),
+            pytest.param(
+                {
+                    "password": SYNTHETIC_SECRET_MARKER,
+                    "password_hash": SYNTHETIC_HASH_MARKER,
+                },
+                {SYNTHETIC_SECRET_MARKER, SYNTHETIC_HASH_MARKER},
+                id="SEC-UT-011",
+            ),
+            pytest.param({"role": SYNTHETIC_ROLE_MARKER}, {SYNTHETIC_ROLE_MARKER}, id="SEC-UT-012"),
+            pytest.param({"is_admin": True}, set(), id="SEC-UT-013"),
+            pytest.param({"is_superuser": True}, set(), id="SEC-UT-014"),
+            pytest.param({"internal_token": SYNTHETIC_TOKEN_MARKER}, {SYNTHETIC_TOKEN_MARKER}, id="SEC-UT-015"),
+            pytest.param(
+                {
+                    "password": SYNTHETIC_SECRET_MARKER,
+                    "password_hash": SYNTHETIC_HASH_MARKER,
+                    "role": SYNTHETIC_ROLE_MARKER,
+                    "is_admin": True,
+                    "is_superuser": True,
+                    "internal_token": SYNTHETIC_TOKEN_MARKER,
+                },
+                {
+                    SYNTHETIC_SECRET_MARKER,
+                    SYNTHETIC_HASH_MARKER,
+                    SYNTHETIC_ROLE_MARKER,
+                    SYNTHETIC_TOKEN_MARKER,
+                },
+                id="SEC-UT-016",
+            ),
+        ],
+    )
+    def test_response_dictionary_sensitive_attributes_excluded(
+        self,
+        extra_attributes,
+        sensitive_markers,
+    ):
+        payload = baseline_response_payload()
+        payload.update(extra_attributes)
+
+        response = UserResponse.model_validate(payload)
+        python_dump, json_dump, parsed, serialized = assert_exact_public_response(response)
+
+        assert python_dump["id"] == 100
+        assert python_dump["email"] == "user@example.com"
+        assert python_dump["is_active"] is True
+        assert isinstance(python_dump["created_at"], datetime)
+        assert json_dump["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+        assert parsed["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+        assert set(python_dump) == EXPECTED_PUBLIC_FIELDS
+
+        for marker in sensitive_markers:
+            assert marker not in serialized
+        for field in extra_attributes:
+            assert field not in serialized
+
+    @pytest.mark.parametrize(
+        ("extra_attributes", "sensitive_markers"),
+        [
+            pytest.param({}, set(), id="SEC-UT-017"),
+            pytest.param({"password": SYNTHETIC_SECRET_MARKER}, {SYNTHETIC_SECRET_MARKER}, id="SEC-UT-018"),
+            pytest.param({"role": SYNTHETIC_ROLE_MARKER}, {SYNTHETIC_ROLE_MARKER}, id="SEC-UT-019"),
+            pytest.param(
+                {
+                    "password": SYNTHETIC_SECRET_MARKER,
+                    "role": SYNTHETIC_ROLE_MARKER,
+                    "is_admin": True,
+                    "is_superuser": True,
+                    "internal_token": SYNTHETIC_TOKEN_MARKER,
+                },
+                {
+                    SYNTHETIC_SECRET_MARKER,
+                    SYNTHETIC_ROLE_MARKER,
+                    SYNTHETIC_TOKEN_MARKER,
+                },
+                id="SEC-UT-020",
+            ),
+        ],
+    )
+    def test_orm_response_sensitive_attributes_excluded(
+        self,
+        extra_attributes,
+        sensitive_markers,
+    ):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash=SYNTHETIC_HASH_MARKER,
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        for field, value in extra_attributes.items():
+            setattr(user, field, value)
+
+        if extra_attributes:
+            for field, value in extra_attributes.items():
+                assert getattr(user, field) == value
+
+        original_mapped = {
+            "id": user.id,
+            "email": user.email,
+            "password_hash": user.password_hash,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+        }
+        assert inspect(user).transient
+
+        response = UserResponse.model_validate(user)
+        python_dump, json_dump, parsed, serialized = assert_exact_public_response(response)
+
+        assert python_dump["id"] == 100
+        assert python_dump["email"] == "user@example.com"
+        assert python_dump["is_active"] is True
+        assert SYNTHETIC_HASH_MARKER not in serialized
+        for marker in sensitive_markers:
+            assert marker not in serialized
+
+        assert {
+            "id": user.id,
+            "email": user.email,
+            "password_hash": user.password_hash,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+        } == original_mapped
+        for field, value in extra_attributes.items():
+            assert getattr(user, field) == value
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-021"),
+        ],
+    )
+    def test_response_python_dump_security(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        dumped = response.model_dump()
+        assert set(dumped) == EXPECTED_PUBLIC_FIELDS
+        assert type(dumped["id"]) is int
+        assert isinstance(dumped["created_at"], datetime)
+        assert dumped["created_at"] == FIXED_CREATED_AT
+        assert dumped["created_at"].tzinfo is timezone.utc
+        assert dumped["id"] == 100
+        assert type(dumped["email"]) is str
+        assert dumped["email"] == "user@example.com"
+        assert type(dumped["is_active"]) is bool
+        assert dumped["is_active"] is True
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-022"),
+        ],
+    )
+    def test_response_json_dump_security(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        dumped = response.model_dump(mode="json")
+        assert set(dumped) == EXPECTED_PUBLIC_FIELDS
+        assert type(dumped["id"]) is int
+        assert dumped["id"] == 100
+        assert type(dumped["email"]) is str
+        assert dumped["email"] == "user@example.com"
+        assert type(dumped["is_active"]) is bool
+        assert dumped["is_active"] is True
+        assert isinstance(dumped["created_at"], str)
+        assert dumped["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-023"),
+        ],
+    )
+    def test_response_parsed_json_security(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        parsed = json.loads(response.model_dump_json())
+        assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+        assert type(parsed["id"]) is int
+        assert parsed["id"] == 100
+        assert type(parsed["email"]) is str
+        assert parsed["email"] == "user@example.com"
+        assert type(parsed["is_active"]) is bool
+        assert parsed["is_active"] is True
+        assert isinstance(parsed["created_at"], str)
+        assert parsed["created_at"] in {
+            "2026-12-18T12:00:00Z",
+            "2026-12-18T12:00:00+00:00",
+        }
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-024"),
+        ],
+    )
+    def test_response_str_excludes_sensitive_markers(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        represented = str(response)
+        for marker in (
+            SYNTHETIC_SECRET_MARKER,
+            SYNTHETIC_HASH_MARKER,
+            SYNTHETIC_ROLE_MARKER,
+            SYNTHETIC_TOKEN_MARKER,
+        ):
+            assert marker not in represented
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-025"),
+        ],
+    )
+    def test_response_repr_excludes_sensitive_markers(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        represented = repr(response)
+        for marker in (
+            SYNTHETIC_SECRET_MARKER,
+            SYNTHETIC_HASH_MARKER,
+            SYNTHETIC_ROLE_MARKER,
+            SYNTHETIC_TOKEN_MARKER,
+        ):
+            assert marker not in represented
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-026"),
+        ],
+    )
+    def test_response_complete_json_excludes_sensitive_markers(self, unused):
+        payload = baseline_response_payload()
+        payload.update({
+            "password": SYNTHETIC_SECRET_MARKER,
+            "password_hash": SYNTHETIC_HASH_MARKER,
+            "role": SYNTHETIC_ROLE_MARKER,
+            "is_admin": True,
+            "is_superuser": True,
+            "internal_token": SYNTHETIC_TOKEN_MARKER,
+        })
+        response = UserResponse.model_validate(payload)
+
+        serialized = response.model_dump_json()
+        parsed = json.loads(serialized)
+        assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+        for marker in (
+            SYNTHETIC_SECRET_MARKER,
+            SYNTHETIC_HASH_MARKER,
+            SYNTHETIC_ROLE_MARKER,
+            SYNTHETIC_TOKEN_MARKER,
+        ):
+            assert marker not in serialized
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-027"),
+        ],
+    )
+    def test_formatted_validation_error_masked(self, unused):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+                "password": INVALID_PASSWORD_MARKER,
+            })
+
+        assert INVALID_PASSWORD_MARKER not in str(exc_info.value)
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ("password",)
+        assert errors[0]["type"] == "too_short"
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-028"),
+        ],
+    )
+    def test_validation_error_representation_masked(self, unused):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+                "password": INVALID_PASSWORD_MARKER,
+            })
+
+        assert INVALID_PASSWORD_MARKER not in repr(exc_info.value)
+
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ("password",)
+        assert errors[0]["type"] == "too_short"
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-029"),
+        ],
+    )
+    def test_default_structured_error_exposes_input(self, unused):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+                "password": INVALID_PASSWORD_MARKER,
+            })
+
+        errors = exc_info.value.errors()
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ("password",)
+        assert errors[0]["type"] == "too_short"
+        assert errors[0]["input"] == INVALID_PASSWORD_MARKER
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-030"),
+        ],
+    )
+    def test_default_error_json_exposes_input(self, unused):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+                "password": INVALID_PASSWORD_MARKER,
+            })
+
+        parsed = json.loads(exc_info.value.json())
+        assert len(parsed) == 1
+        assert tuple(parsed[0]["loc"]) == ("password",)
+        assert parsed[0]["type"] == "too_short"
+        assert parsed[0]["input"] == INVALID_PASSWORD_MARKER
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-031"),
+        ],
+    )
+    def test_filtered_structured_errors_exclude_input(self, unused):
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate({
+                "email": "user@example.com",
+                "password": INVALID_PASSWORD_MARKER,
+            })
+
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+        assert len(errors) == 1
+        assert errors[0]["loc"] == ("password",)
+        assert errors[0]["type"] == "too_short"
+        assert "input" not in errors[0]
+        assert "ctx" not in errors[0]
+        assert "url" not in errors[0]
+        assert INVALID_PASSWORD_MARKER not in repr(errors)
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="SEC-UT-032"),
+        ],
+    )
+    def test_unexpected_field_location_exposure(self, unused):
+        payload = {
+            "email": "user@example.com",
+            "password": "example secure password",
+            SYNTHETIC_FIELD_MARKER: "separate-synthetic-value",
+        }
+
+        with pytest.raises(ValidationError) as exc_info:
+            UserCreate.model_validate(payload)
+
+        errors = exc_info.value.errors(
+            include_input=False,
+            include_context=False,
+            include_url=False,
+        )
+        assert len(errors) == 1
+        assert errors[0]["loc"] == (SYNTHETIC_FIELD_MARKER,)
+        assert errors[0]["type"] == "extra_forbidden"
+        assert SYNTHETIC_FIELD_MARKER in repr(errors)
