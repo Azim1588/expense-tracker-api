@@ -1,8 +1,11 @@
 import pytest
 from collections import Counter
+from datetime import datetime, timezone
 from pydantic import SecretStr, ValidationError
+from sqlalchemy import inspect
 
-from schemas import UserCreate
+from models import User
+from schemas import UserCreate, UserResponse
 
 
 SYNTHETIC_PASSWORD = "example secure password"
@@ -721,3 +724,402 @@ class TestUserCreateInputContract:
         expected_errors,
     ):
         assert_validation_errors(payload, expected_errors)
+
+
+FIXED_CREATED_AT = datetime(
+    2026,
+    12,
+    18,
+    12,
+    0,
+    0,
+    tzinfo=timezone.utc,
+)
+
+
+def baseline_response_payload():
+    return {
+        "id": 100,
+        "email": "user@example.com",
+        "is_active": True,
+        "created_at": FIXED_CREATED_AT,
+    }
+
+
+def assert_response_accepted(payload, expected_id, expected_email, expected_status):
+    result = UserResponse.model_validate(payload)
+
+    assert set(result.model_dump()) == {
+        "id",
+        "email",
+        "is_active",
+        "created_at",
+    }
+    assert type(result.id) is int
+    assert isinstance(result.email, str)
+    assert type(result.is_active) is bool
+    assert isinstance(result.created_at, datetime)
+    assert result.id == expected_id
+    assert result.email == expected_email
+    assert result.is_active is expected_status
+    assert result.created_at == FIXED_CREATED_AT
+    assert result.created_at.tzinfo is not None
+
+
+def assert_rejected_response(payload, expected_location, expected_error):
+    with pytest.raises(ValidationError) as exc_info:
+        UserResponse.model_validate(payload)
+
+    errors = exc_info.value.errors(
+        include_input=False,
+        include_context=False,
+        include_url=False,
+    )
+
+    assert len(errors) == 1
+    assert errors[0]["loc"] == expected_location
+    assert errors[0]["type"] == expected_error
+
+
+class TestUserResponseAttributes:
+
+    @pytest.mark.parametrize(
+        ("payload", "expected_id", "expected_email", "expected_status"),
+        [
+            pytest.param(
+                baseline_response_payload(),
+                100,
+                "user@example.com",
+                True,
+                id="RESP-UT-001",
+            ),
+            pytest.param(
+                {
+                    "created_at": FIXED_CREATED_AT,
+                    "is_active": True,
+                    "email": "user@example.com",
+                    "id": 100,
+                },
+                100,
+                "user@example.com",
+                True,
+                id="RESP-UT-006",
+            ),
+            pytest.param(
+                {
+                    "id": 100,
+                    "email": "jos\u00e9@example.com",
+                    "is_active": True,
+                    "created_at": FIXED_CREATED_AT,
+                },
+                100,
+                "jos\u00e9@example.com",
+                True,
+                id="RESP-UT-004",
+            ),
+            pytest.param(
+                {
+                    "id": 100,
+                    "email": "user@b\u00fccher.de",
+                    "is_active": True,
+                    "created_at": FIXED_CREATED_AT,
+                },
+                100,
+                "user@b\u00fccher.de",
+                True,
+                id="RESP-UT-005",
+            ),
+            pytest.param(
+                {
+                    "id": 100,
+                    "email": "user@example.com",
+                    "is_active": False,
+                    "created_at": FIXED_CREATED_AT,
+                },
+                100,
+                "user@example.com",
+                False,
+                id="RESP-UT-003",
+            ),
+        ],
+    )
+    def test_valid_dictionary_response_attributes(
+        self,
+        payload,
+        expected_id,
+        expected_email,
+        expected_status,
+    ):
+        assert_response_accepted(
+            payload,
+            expected_id,
+            expected_email,
+            expected_status,
+        )
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="RESP-UT-002"),
+        ],
+    )
+    def test_valid_transient_orm_user(self, unused):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-hash",
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        assert inspect(user).transient
+
+        assert_response_accepted(
+            user,
+            100,
+            "user@example.com",
+            True,
+        )
+
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        ("attribute", "expected_error"),
+        [
+            pytest.param("id", "missing", id="RESP-UT-007"),
+            pytest.param("email", "missing", id="RESP-UT-008"),
+            pytest.param("is_active", "missing", id="RESP-UT-009"),
+            pytest.param("created_at", "missing", id="RESP-UT-010"),
+        ],
+    )
+    def test_required_response_attributes(self, attribute, expected_error):
+        payload = baseline_response_payload()
+        payload.pop(attribute)
+        assert_rejected_response(
+            payload,
+            (attribute,),
+            expected_error,
+        )
+
+    @pytest.mark.parametrize(
+        ("attribute", "expected_error"),
+        [
+            pytest.param("id", "int_type", id="RESP-UT-011"),
+            pytest.param("email", "value_error", id="RESP-UT-012"),
+            pytest.param("is_active", "bool_type", id="RESP-UT-013"),
+            pytest.param("created_at", "datetime_type", id="RESP-UT-014"),
+        ],
+    )
+    def test_null_response_attributes(self, attribute, expected_error):
+        payload = baseline_response_payload()
+        payload[attribute] = None
+        assert_rejected_response(
+            payload,
+            (attribute,),
+            expected_error,
+        )
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("100", id="RESP-UT-015"),
+            pytest.param(100.0, id="RESP-UT-016"),
+            pytest.param(True, id="RESP-UT-017"),
+            pytest.param(False, id="RESP-UT-018"),
+            pytest.param([100], id="RESP-UT-019"),
+            pytest.param(b"100", id="RESP-UT-020"),
+        ],
+    )
+    def test_strict_integer_id(self, test_input):
+        payload = baseline_response_payload()
+        payload["id"] = test_input
+        assert_rejected_response(payload, ("id",), "int_type")
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("true", id="RESP-UT-021"),
+            pytest.param("false", id="RESP-UT-022"),
+            pytest.param(1, id="RESP-UT-023"),
+            pytest.param(0, id="RESP-UT-024"),
+            pytest.param(1.0, id="RESP-UT-025"),
+            pytest.param([], id="RESP-UT-026"),
+        ],
+    )
+    def test_strict_boolean_status(self, test_input):
+        payload = baseline_response_payload()
+        payload["is_active"] = test_input
+        assert_rejected_response(payload, ("is_active",), "bool_type")
+
+    @pytest.mark.parametrize(
+        ("test_input",),
+        [
+            pytest.param("USER@example.com", id="RESP-UT-027"),
+            pytest.param("user@EXAMPLE.COM", id="RESP-UT-028"),
+            pytest.param(" user@example.com", id="RESP-UT-029"),
+            pytest.param("user@example.com ", id="RESP-UT-030"),
+            pytest.param("example user <user@example.com>", id="RESP-UT-031"),
+            pytest.param("invalid-email", id="RESP-UT-032"),
+            pytest.param("", id="RESP-UT-033"),
+            pytest.param(b"user@example.com", id="RESP-UT-034"),
+            pytest.param(123, id="RESP-UT-035"),
+            pytest.param("jose\u0301@example.com", id="RESP-UT-037"),
+            pytest.param("user@xn--bcher-kva.de", id="RESP-UT-038"),
+        ],
+    )
+    def test_canonical_email_rejected(self, test_input):
+        payload = baseline_response_payload()
+        payload["email"] = test_input
+        assert_rejected_response(payload, ("email",), "value_error")
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="RESP-UT-036"),
+        ],
+    )
+    def test_response_email_exactly_255_characters(self, unused):
+        test_input = construct_ascii_email(255)
+        assert len(test_input) == 255
+
+        payload = baseline_response_payload()
+        payload["email"] = test_input
+        assert_rejected_response(payload, ("email",), "value_error")
+
+    @pytest.mark.parametrize(
+        ("attribute", "expected_error"),
+        [
+            pytest.param("id", "int_type", id="RESP-UT-040"),
+            pytest.param("is_active", "bool_type", id="RESP-UT-041"),
+            pytest.param("created_at", "datetime_type", id="RESP-UT-042"),
+        ],
+    )
+    def test_incomplete_orm_response_attributes(
+        self,
+        attribute,
+        expected_error,
+    ):
+        kwargs = {
+            "id": 100,
+            "email": "user@example.com",
+            "password_hash": "synthetic-hash",
+            "is_active": True,
+            "created_at": FIXED_CREATED_AT,
+        }
+        kwargs.pop(attribute)
+
+        user = User(**kwargs)
+
+        assert getattr(user, attribute) is None
+        assert inspect(user).transient
+
+        assert_rejected_response(
+            user,
+            (attribute,),
+            expected_error,
+        )
+
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        ("attribute", "test_input", "expected_error"),
+        [
+            pytest.param("email", "USER@example.com", "value_error", id="RESP-UT-043"),
+            pytest.param("id", "100", "int_type", id="RESP-UT-044"),
+            pytest.param("is_active", 1, "bool_type", id="RESP-UT-045"),
+        ],
+    )
+    def test_invalid_orm_attribute_values(
+        self,
+        attribute,
+        test_input,
+        expected_error,
+    ):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-hash",
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+        setattr(user, attribute, test_input)
+
+        assert getattr(user, attribute) == test_input
+        assert inspect(user).transient
+
+        assert_rejected_response(
+            user,
+            (attribute,),
+            expected_error,
+        )
+
+        assert getattr(user, attribute) == test_input
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="RESP-UT-039"),
+        ],
+    )
+    def test_complete_orm_user_inactive(self, unused):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-hash",
+            is_active=False,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        assert inspect(user).transient
+
+        assert_response_accepted(
+            user,
+            100,
+            "user@example.com",
+            False,
+        )
+
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="RESP-UT-046"),
+        ],
+    )
+    def test_complete_orm_user_source_integrity(self, unused):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-hash",
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        original_attributes = {
+            "id": user.id,
+            "email": user.email,
+            "password_hash": user.password_hash,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+        }
+
+        assert inspect(user).transient
+
+        response = UserResponse.model_validate(user)
+
+        assert set(response.model_dump()) == {
+            "id",
+            "email",
+            "is_active",
+            "created_at",
+        }
+        assert {
+            "id": user.id,
+            "email": user.email,
+            "password_hash": user.password_hash,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+        } == original_attributes
+        assert inspect(user).transient
