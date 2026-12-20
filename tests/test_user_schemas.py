@@ -7,6 +7,7 @@ from sqlalchemy import inspect
 
 from models import User
 from schemas import UserCreate, UserResponse
+from security import hash_password, needs_rehash, verify_password
 
 
 SYNTHETIC_PASSWORD = "example secure password"
@@ -2064,3 +2065,396 @@ class TestUserSchemaSecurity:
         assert errors[0]["loc"] == (SYNTHETIC_FIELD_MARKER,)
         assert errors[0]["type"] == "extra_forbidden"
         assert SYNTHETIC_FIELD_MARKER in repr(errors)
+
+
+def snapshot_compatibility_orm(user):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "password_hash": user.password_hash,
+        "is_active": user.is_active,
+        "created_at": user.created_at,
+    }
+
+
+def assert_compatibility_public_response(response, expected_email, expected_status):
+    python_dump = response.model_dump()
+    parsed = json.loads(response.model_dump_json())
+
+    assert set(python_dump) == EXPECTED_PUBLIC_FIELDS
+    assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+
+    assert type(python_dump["id"]) is int
+    assert python_dump["id"] == 100
+    assert type(python_dump["email"]) is str
+    assert python_dump["email"] == expected_email
+    assert type(python_dump["is_active"]) is bool
+    assert python_dump["is_active"] is expected_status
+    assert isinstance(python_dump["created_at"], datetime)
+    assert python_dump["created_at"] == FIXED_CREATED_AT
+    assert python_dump["created_at"].tzinfo is timezone.utc
+
+    assert type(parsed["id"]) is int
+    assert parsed["id"] == 100
+    assert type(parsed["email"]) is str
+    assert parsed["email"] == expected_email
+    assert type(parsed["is_active"]) is bool
+    assert parsed["is_active"] is expected_status
+    assert isinstance(parsed["created_at"], str)
+    assert parsed["created_at"] in {
+        "2026-12-18T12:00:00Z",
+        "2026-12-18T12:00:00+00:00",
+    }
+
+
+class TestUserSchemaCompatibility:
+
+    @pytest.mark.parametrize(
+        ("raw_email", "expected_email"),
+        [
+            pytest.param("user@example.com", "user@example.com", id="COMP-UT-001"),
+            pytest.param("USER@example.com", "user@example.com", id="COMP-UT-002"),
+            pytest.param("USER@EXAMPLE.COM", "user@example.com", id="COMP-UT-003"),
+            pytest.param("  user@example.com  ", "user@example.com", id="COMP-UT-004"),
+            pytest.param("jos\u00e9@example.com", "jos\u00e9@example.com", id="COMP-UT-005"),
+            pytest.param("jose\u0301@example.com", "jos\u00e9@example.com", id="COMP-UT-006"),
+            pytest.param("user@xn--bcher-kva.de", "user@b\u00fccher.de", id="COMP-UT-007"),
+        ],
+    )
+    def test_email_create_to_response_compatibility(self, raw_email, expected_email):
+        user_create = UserCreate.model_validate({
+            "email": raw_email,
+            "password": "example secure password",
+        })
+
+        assert user_create.email == expected_email
+
+        payload = {
+            "id": 100,
+            "email": user_create.email,
+            "is_active": True,
+            "created_at": FIXED_CREATED_AT,
+        }
+        response = UserResponse.model_validate(payload)
+        parsed = json.loads(response.model_dump_json())
+
+        assert response.email == expected_email
+        assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+        assert parsed["email"] == expected_email
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="COMP-UT-008"),
+        ],
+    )
+    def test_maximum_email_create_to_response_compatibility(self, unused):
+        raw_email = construct_ascii_email(254)
+        assert len(raw_email) == 254
+        assert len(raw_email.split("@")[0]) <= 64
+        assert all(1 <= len(label) <= 63 for label in raw_email.split("@")[1].split("."))
+
+        user_create = UserCreate.model_validate({
+            "email": raw_email,
+            "password": "example secure password",
+        })
+        assert user_create.email == raw_email
+        assert len(user_create.email) == 254
+        assert len(user_create.email) <= User.__table__.c.email.type.length
+
+        payload = {
+            "id": 100,
+            "email": user_create.email,
+            "is_active": True,
+            "created_at": FIXED_CREATED_AT,
+        }
+        response = UserResponse.model_validate(payload)
+
+        assert response.email == raw_email
+        assert len(response.email) == 254
+        assert set(json.loads(response.model_dump_json())) == EXPECTED_PUBLIC_FIELDS
+
+    @pytest.mark.parametrize(
+        ("password_fixture", "expected_length"),
+        [
+            pytest.param("a" * 15, 15, id="COMP-UT-009"),
+            pytest.param("a" * 128, 128, id="COMP-UT-010"),
+            pytest.param("MixedCASEPassword2026!", 22, id="COMP-UT-011"),
+            pytest.param("  SyntheticPassword2026!  ", 26, id="COMP-UT-012"),
+            pytest.param("Synthetic\u5bc6\u7801Password\U0001F5102026", 24, id="COMP-UT-013"),
+            pytest.param("\U0001F600" * 128, 128, id="COMP-UT-014"),
+            pytest.param("Cafe\u0301Password2026!", 18, id="COMP-UT-015"),
+            pytest.param(" " * 15, 15, id="COMP-UT-016"),
+        ],
+    )
+    def test_password_security_compatibility(self, password_fixture, expected_length):
+        assert len(password_fixture) == expected_length
+
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": password_fixture,
+        })
+        original = user_create.password.get_secret_value()
+        assert original == password_fixture
+        assert len(original) == expected_length
+        assert len(original) >= 15
+        assert len(original) <= 128
+
+        if password_fixture == "\U0001F600" * 128:
+            assert len(original) == 128
+            assert len(original.encode("utf-8")) == 512
+
+        if password_fixture == "Cafe\u0301Password2026!":
+            assert original == "Cafe\u0301Password2026!"
+            assert original != "Caf\u00e9Password2026!"
+
+        if password_fixture == " " * 15:
+            assert original == " " * 15
+
+        generated_hash = hash_password(original)
+        hash_column_length = User.__table__.c.password_hash.type.length
+
+        assert isinstance(generated_hash, str)
+        assert generated_hash != original
+        assert generated_hash.startswith("$argon2id$")
+        assert verify_password(original, generated_hash) is True
+        assert needs_rehash(generated_hash) is False
+        assert hash_column_length is not None
+        assert len(generated_hash) <= hash_column_length
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="COMP-UT-017"),
+        ],
+    )
+    def test_canonical_email_orm_response_compatibility(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "USER@example.com",
+            "password": "example secure password",
+        })
+        user = User(
+            id=100,
+            email=user_create.email,
+            password_hash="synthetic-placeholder-hash",
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        assert inspect(user).transient
+        original_attributes = snapshot_compatibility_orm(user)
+        response = UserResponse.model_validate(user)
+
+        assert_compatibility_public_response(response, "user@example.com", True)
+        assert snapshot_compatibility_orm(user) == original_attributes
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="COMP-UT-018"),
+        ],
+    )
+    def test_unicode_email_orm_response_compatibility(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "jose\u0301@example.com",
+            "password": "example secure password",
+        })
+        user = User(
+            id=100,
+            email=user_create.email,
+            password_hash="synthetic-placeholder-hash",
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        assert inspect(user).transient
+        original_attributes = snapshot_compatibility_orm(user)
+
+        response = UserResponse.model_validate(user)
+
+        assert_compatibility_public_response(response, "jos\u00e9@example.com", True)
+        assert snapshot_compatibility_orm(user) == original_attributes
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="COMP-UT-019"),
+        ],
+    )
+    def test_generated_hash_orm_response_credential_exclusion(self, unused):
+        user_create = UserCreate.model_validate({
+            "email": "user@example.com",
+            "password": "SyntheticPassword2026!",
+        })
+        original = user_create.password.get_secret_value()
+        generated_hash = hash_password(original)
+
+        assert isinstance(generated_hash, str)
+        assert generated_hash != original
+        assert generated_hash.startswith("$argon2id$")
+        assert verify_password(original, generated_hash) is True
+        assert needs_rehash(generated_hash) is False
+        hash_column_length = User.__table__.c.password_hash.type.length
+        assert hash_column_length is not None
+        assert len(generated_hash) <= hash_column_length
+
+        user = User(
+            id=100,
+            email=user_create.email,
+            password_hash=generated_hash,
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+        assert inspect(user).transient
+        original_attributes = snapshot_compatibility_orm(user)
+
+        response = UserResponse.model_validate(user)
+        serialized = response.model_dump_json()
+        parsed = json.loads(serialized)
+
+        assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+        assert original not in serialized
+        assert generated_hash not in serialized
+        assert "password" not in parsed
+        assert "password_hash" not in parsed
+        for value in parsed.values():
+            if isinstance(value, str):
+                assert original not in value
+                assert generated_hash not in value
+        assert_compatibility_public_response(response, "user@example.com", True)
+        assert snapshot_compatibility_orm(user) == original_attributes
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        "unused",
+        [
+            pytest.param(None, id="COMP-UT-020"),
+        ],
+    )
+    def test_inactive_user_orm_response_compatibility(self, unused):
+        user = User(
+            id=100,
+            email="user@example.com",
+            password_hash="synthetic-placeholder-hash",
+            is_active=False,
+            created_at=FIXED_CREATED_AT,
+        )
+        original_status = user.is_active
+        original_attributes = snapshot_compatibility_orm(user)
+
+        assert inspect(user).transient
+        response = UserResponse.model_validate(user)
+        assert_compatibility_public_response(response, "user@example.com", False)
+        parsed = json.loads(response.model_dump_json())
+
+        assert response.is_active is False
+        assert parsed["is_active"] is False
+        assert set(parsed) == EXPECTED_PUBLIC_FIELDS
+        assert user.is_active is original_status
+        assert snapshot_compatibility_orm(user) == original_attributes
+        assert inspect(user).transient
+
+    @pytest.mark.parametrize(
+        ("raw_email", "password_fixture", "expected_email"),
+        [
+            pytest.param(
+                "user@example.com",
+                "SyntheticPassword2026!",
+                "user@example.com",
+                id="COMP-UT-021",
+            ),
+            pytest.param(
+                "  USER@EXAMPLE.COM  ",
+                "MixedCASEPassword2026!",
+                "user@example.com",
+                id="COMP-UT-022",
+            ),
+            pytest.param(
+                "jose\u0301@example.com",
+                "Synthetic\u5bc6\u7801Password\U0001F5102026",
+                "jos\u00e9@example.com",
+                id="COMP-UT-023",
+            ),
+            pytest.param(
+                construct_ascii_email(254),
+                "a" * 128,
+                construct_ascii_email(254),
+                id="COMP-UT-024",
+            ),
+        ],
+    )
+    def test_complete_component_sequence(
+        self,
+        raw_email,
+        password_fixture,
+        expected_email,
+    ):
+        if expected_email == construct_ascii_email(254):
+            assert len(raw_email) == 254
+            assert len(password_fixture) == 128
+            assert len(raw_email) <= User.__table__.c.email.type.length
+            email_column_length = User.__table__.c.email.type.length
+            assert email_column_length is not None
+
+        user_create = UserCreate.model_validate({
+            "email": raw_email,
+            "password": password_fixture,
+        })
+        original_password = user_create.password.get_secret_value()
+
+        assert user_create.email == expected_email
+        assert original_password == password_fixture
+        assert len(original_password) >= 15
+        assert len(original_password) <= 128
+        if expected_email == construct_ascii_email(254):
+            assert len(user_create.email) == 254
+            assert len(original_password) == 128
+
+        generated_hash = hash_password(original_password)
+        hash_column_length = User.__table__.c.password_hash.type.length
+
+        assert isinstance(generated_hash, str)
+        assert generated_hash != original_password
+        assert generated_hash.startswith("$argon2id$")
+        assert verify_password(original_password, generated_hash) is True
+        assert needs_rehash(generated_hash) is False
+        assert hash_column_length is not None
+        assert len(generated_hash) <= hash_column_length
+
+        user = User(
+            id=100,
+            email=user_create.email,
+            password_hash=generated_hash,
+            is_active=True,
+            created_at=FIXED_CREATED_AT,
+        )
+
+        assert inspect(user).transient
+        assert user.id == 100
+        assert user.email == expected_email
+        assert user.password_hash == generated_hash
+        assert user.is_active is True
+        assert user.created_at == FIXED_CREATED_AT
+
+        original_attributes = snapshot_compatibility_orm(user)
+
+        response = UserResponse.model_validate(user)
+        serialized = response.model_dump_json()
+        parsed = json.loads(serialized)
+
+        assert_compatibility_public_response(response, expected_email, True)
+        assert "password" not in parsed
+        assert "password_hash" not in parsed
+        assert original_password not in serialized
+        assert generated_hash not in serialized
+        for value in parsed.values():
+            if isinstance(value, str):
+                assert original_password not in value
+                assert generated_hash not in value
+
+        if expected_email == construct_ascii_email(254):
+            assert len(response.email) == 254
+        assert snapshot_compatibility_orm(user) == original_attributes
+        assert inspect(user).transient
