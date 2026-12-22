@@ -1,0 +1,959 @@
+{
+  "metadata": {
+    "experiment": "COV-EXP-09B",
+    "repository": "C:\\Users\\ABAIS\\Expense_Tracker_Backend",
+    "schemas_module": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+    "workspace": "C:\\Temp\\REG-03.7.10-Final",
+    "reuse": "78 accepted corrected experiment cases, 67 accepted, 11 rejected, zero failures",
+    "validation_options": {
+      "allow_smtputf8": true,
+      "allow_empty_local": false,
+      "allow_quoted_local": false,
+      "allow_display_name": false,
+      "allow_domain_literal": false,
+      "check_deliverability": false
+    }
+  },
+  "cases": [
+    {
+      "experiment": "COV-EXP-09B",
+      "case": "COV-EXP-09B-1",
+      "target_idna_ascii_complete_address_bytes": 253,
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "unicode_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "idna_ascii_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "remapped_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "reconstructed_unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "raw_chars": 155,
+      "raw_utf8_bytes": 169,
+      "unicode_chars": 155,
+      "unicode_utf8_bytes": 169,
+      "idna_ascii_chars": 253,
+      "idna_ascii_utf8_bytes": 253,
+      "domain_chars": 199,
+      "domain_utf8_bytes": 199,
+      "domain_label_lengths_ascii": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        3
+      ],
+      "domain_label_lengths_unicode": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        3
+      ],
+      "domain_only_validation": {
+        "accepted": true,
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org"
+      },
+      "raw_dependency_validation": {
+        "accepted": true,
+        "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ascii_local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "error": null
+      },
+      "before_dependency_validation": {
+        "accepted": true,
+        "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ascii_local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "error": null
+      },
+      "pydantic_emailstr_validation_before": {
+        "accepted": true,
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "error": null
+      },
+      "actual_model": {
+        "accepted": true,
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "errors": []
+      },
+      "coverage": {
+        "status": "success",
+        "failure": null,
+        "coverage_module_filename": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+        "measured_files": [
+          "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py"
+        ],
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "executed_branch_arcs": [
+          [
+            78,
+            78
+          ],
+          [
+            78,
+            84
+          ],
+          [
+            84,
+            84
+          ],
+          [
+            84,
+            90
+          ],
+          [
+            90,
+            90
+          ],
+          [
+            90,
+            92
+          ],
+          [
+            92,
+            92
+          ],
+          [
+            92,
+            98
+          ],
+          [
+            98,
+            -73
+          ],
+          [
+            98,
+            98
+          ],
+          [
+            105,
+            105
+          ],
+          [
+            105,
+            111
+          ],
+          [
+            111,
+            111
+          ],
+          [
+            111,
+            117
+          ],
+          [
+            117,
+            -100
+          ],
+          [
+            117,
+            117
+          ],
+          [
+            124,
+            124
+          ],
+          [
+            124,
+            130
+          ],
+          [
+            130,
+            130
+          ],
+          [
+            130,
+            136
+          ],
+          [
+            136,
+            -119
+          ],
+          [
+            136,
+            136
+          ],
+          [
+            146,
+            146
+          ],
+          [
+            146,
+            147
+          ],
+          [
+            147,
+            147
+          ],
+          [
+            147,
+            155
+          ],
+          [
+            155,
+            -138
+          ],
+          [
+            155,
+            155
+          ]
+        ],
+        "target_105_to_106_executed": false,
+        "target_111_to_112_executed": false,
+        "normal_after_validator_destinations": {
+          "105_to_111": true,
+          "111_to_117": true
+        }
+      },
+      "exact_rejection_reason": null
+    },
+    {
+      "experiment": "COV-EXP-09B",
+      "case": "COV-EXP-09B-2",
+      "target_idna_ascii_complete_address_bytes": 254,
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "unicode_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "idna_ascii_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "remapped_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "reconstructed_unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "raw_chars": 156,
+      "raw_utf8_bytes": 170,
+      "unicode_chars": 156,
+      "unicode_utf8_bytes": 170,
+      "idna_ascii_chars": 254,
+      "idna_ascii_utf8_bytes": 254,
+      "domain_chars": 199,
+      "domain_utf8_bytes": 199,
+      "domain_label_lengths_ascii": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        3
+      ],
+      "domain_label_lengths_unicode": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        3
+      ],
+      "domain_only_validation": {
+        "accepted": true,
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org"
+      },
+      "raw_dependency_validation": {
+        "accepted": true,
+        "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ascii_local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "error": null
+      },
+      "before_dependency_validation": {
+        "accepted": true,
+        "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ascii_local_part": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+        "error": null
+      },
+      "pydantic_emailstr_validation_before": {
+        "accepted": true,
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "error": null
+      },
+      "actual_model": {
+        "accepted": true,
+        "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "errors": []
+      },
+      "coverage": {
+        "status": "success",
+        "failure": null,
+        "coverage_module_filename": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+        "measured_files": [
+          "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py"
+        ],
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "executed_branch_arcs": [
+          [
+            78,
+            78
+          ],
+          [
+            78,
+            84
+          ],
+          [
+            84,
+            84
+          ],
+          [
+            84,
+            90
+          ],
+          [
+            90,
+            90
+          ],
+          [
+            90,
+            92
+          ],
+          [
+            92,
+            92
+          ],
+          [
+            92,
+            98
+          ],
+          [
+            98,
+            -73
+          ],
+          [
+            98,
+            98
+          ],
+          [
+            105,
+            105
+          ],
+          [
+            105,
+            111
+          ],
+          [
+            111,
+            111
+          ],
+          [
+            111,
+            117
+          ],
+          [
+            117,
+            -100
+          ],
+          [
+            117,
+            117
+          ],
+          [
+            124,
+            124
+          ],
+          [
+            124,
+            130
+          ],
+          [
+            130,
+            130
+          ],
+          [
+            130,
+            136
+          ],
+          [
+            136,
+            -119
+          ],
+          [
+            136,
+            136
+          ],
+          [
+            146,
+            146
+          ],
+          [
+            146,
+            147
+          ],
+          [
+            147,
+            147
+          ],
+          [
+            147,
+            155
+          ],
+          [
+            155,
+            -138
+          ],
+          [
+            155,
+            155
+          ]
+        ],
+        "target_105_to_106_executed": false,
+        "target_111_to_112_executed": false,
+        "normal_after_validator_destinations": {
+          "105_to_111": true,
+          "111_to_117": true
+        }
+      },
+      "exact_rejection_reason": null
+    },
+    {
+      "experiment": "COV-EXP-09B",
+      "case": "COV-EXP-09B-3",
+      "target_idna_ascii_complete_address_bytes": 255,
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "unicode_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "idna_ascii_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "remapped_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "reconstructed_unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "raw_chars": 157,
+      "raw_utf8_bytes": 171,
+      "unicode_chars": 157,
+      "unicode_utf8_bytes": 171,
+      "idna_ascii_chars": 255,
+      "idna_ascii_utf8_bytes": 255,
+      "domain_chars": 199,
+      "domain_utf8_bytes": 199,
+      "domain_label_lengths_ascii": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        3
+      ],
+      "domain_label_lengths_unicode": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        3
+      ],
+      "domain_only_validation": {
+        "accepted": true,
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org"
+      },
+      "raw_dependency_validation": {
+        "accepted": false,
+        "normalized": null,
+        "ascii_email": null,
+        "error": "The email address is too long when the part after the @-sign is converted to IDNA ASCII (1 byte too many)."
+      },
+      "before_dependency_validation": {
+        "accepted": false,
+        "normalized": null,
+        "ascii_email": null,
+        "error": "The email address is too long when the part after the @-sign is converted to IDNA ASCII (1 byte too many)."
+      },
+      "pydantic_emailstr_validation_before": {
+        "accepted": false,
+        "output": null,
+        "errors": [
+          {
+            "type": "value_error",
+            "loc": [],
+            "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (1 byte too many)."
+          }
+        ]
+      },
+      "actual_model": {
+        "accepted": false,
+        "output": null,
+        "errors": [
+          {
+            "type": "value_error",
+            "loc": [
+              "email"
+            ],
+            "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (1 byte too many)."
+          }
+        ]
+      },
+      "coverage": {
+        "status": "success",
+        "failure": null,
+        "coverage_module_filename": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+        "measured_files": [
+          "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py"
+        ],
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "executed_branch_arcs": [
+          [
+            78,
+            78
+          ],
+          [
+            78,
+            84
+          ],
+          [
+            84,
+            84
+          ],
+          [
+            84,
+            90
+          ],
+          [
+            90,
+            90
+          ],
+          [
+            90,
+            92
+          ],
+          [
+            92,
+            92
+          ],
+          [
+            92,
+            98
+          ],
+          [
+            98,
+            -73
+          ],
+          [
+            98,
+            98
+          ],
+          [
+            124,
+            124
+          ],
+          [
+            124,
+            130
+          ],
+          [
+            130,
+            130
+          ],
+          [
+            130,
+            136
+          ],
+          [
+            136,
+            -119
+          ],
+          [
+            136,
+            136
+          ],
+          [
+            146,
+            146
+          ],
+          [
+            146,
+            147
+          ],
+          [
+            147,
+            147
+          ],
+          [
+            147,
+            155
+          ],
+          [
+            155,
+            -138
+          ],
+          [
+            155,
+            155
+          ]
+        ],
+        "target_105_to_106_executed": false,
+        "target_111_to_112_executed": false,
+        "normal_after_validator_destinations": {
+          "105_to_111": false,
+          "111_to_117": false
+        }
+      },
+      "exact_rejection_reason": [
+        {
+          "type": "value_error",
+          "loc": [
+            "email"
+          ],
+          "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (1 byte too many)."
+        }
+      ]
+    },
+    {
+      "experiment": "COV-EXP-09B",
+      "case": "COV-EXP-09B-4",
+      "target_idna_ascii_complete_address_bytes": 256,
+      "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "unicode_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "idna_ascii_representation": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "remapped_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org",
+      "reconstructed_unicode_domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+      "raw_chars": 158,
+      "raw_utf8_bytes": 172,
+      "unicode_chars": 158,
+      "unicode_utf8_bytes": 172,
+      "idna_ascii_chars": 256,
+      "idna_ascii_utf8_bytes": 256,
+      "domain_chars": 199,
+      "domain_utf8_bytes": 199,
+      "domain_label_lengths_ascii": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        3
+      ],
+      "domain_label_lengths_unicode": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        3
+      ],
+      "domain_only_validation": {
+        "accepted": true,
+        "domain": "bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.bücher.org",
+        "ascii_domain": "xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.xn--bcher-kva.org"
+      },
+      "raw_dependency_validation": {
+        "accepted": false,
+        "normalized": null,
+        "ascii_email": null,
+        "error": "The email address is too long when the part after the @-sign is converted to IDNA ASCII (2 bytes too many)."
+      },
+      "before_dependency_validation": {
+        "accepted": false,
+        "normalized": null,
+        "ascii_email": null,
+        "error": "The email address is too long when the part after the @-sign is converted to IDNA ASCII (2 bytes too many)."
+      },
+      "pydantic_emailstr_validation_before": {
+        "accepted": false,
+        "output": null,
+        "errors": [
+          {
+            "type": "value_error",
+            "loc": [],
+            "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (2 bytes too many)."
+          }
+        ]
+      },
+      "actual_model": {
+        "accepted": false,
+        "output": null,
+        "errors": [
+          {
+            "type": "value_error",
+            "loc": [
+              "email"
+            ],
+            "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (2 bytes too many)."
+          }
+        ]
+      },
+      "coverage": {
+        "status": "success",
+        "failure": null,
+        "coverage_module_filename": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+        "measured_files": [
+          "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py"
+        ],
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "executed_branch_arcs": [
+          [
+            78,
+            78
+          ],
+          [
+            78,
+            84
+          ],
+          [
+            84,
+            84
+          ],
+          [
+            84,
+            90
+          ],
+          [
+            90,
+            90
+          ],
+          [
+            90,
+            92
+          ],
+          [
+            92,
+            92
+          ],
+          [
+            92,
+            98
+          ],
+          [
+            98,
+            -73
+          ],
+          [
+            98,
+            98
+          ],
+          [
+            124,
+            124
+          ],
+          [
+            124,
+            130
+          ],
+          [
+            130,
+            130
+          ],
+          [
+            130,
+            136
+          ],
+          [
+            136,
+            -119
+          ],
+          [
+            136,
+            136
+          ],
+          [
+            146,
+            146
+          ],
+          [
+            146,
+            147
+          ],
+          [
+            147,
+            147
+          ],
+          [
+            147,
+            155
+          ],
+          [
+            155,
+            -138
+          ],
+          [
+            155,
+            155
+          ]
+        ],
+        "target_105_to_106_executed": false,
+        "target_111_to_112_executed": false,
+        "normal_after_validator_destinations": {
+          "105_to_111": false,
+          "111_to_117": false
+        }
+      },
+      "exact_rejection_reason": [
+        {
+          "type": "value_error",
+          "loc": [
+            "email"
+          ],
+          "msg": "value is not a valid email address: The email address is too long when the part after the @-sign is converted to IDNA ASCII (2 bytes too many)."
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "model_validations": 4,
+    "accepted": 2,
+    "rejected": 2,
+    "coverage_failures": 0,
+    "defensive_branch_executions": 0
+  },
+  "cumulative": {
+    "corrected_78": {
+      "model_validations": 78,
+      "accepted": 67,
+      "rejected": 11,
+      "coverage_failures": 0,
+      "defensive_branch_executions": 0
+    },
+    "c09b_model_validations": 4,
+    "c09b_accepted": 2,
+    "c09b_rejected": 2,
+    "c09b_coverage_failures": 0,
+    "c09b_defensive_branch_executions": 0,
+    "cumulative_model_validations": 82,
+    "cumulative_accepted": 69,
+    "cumulative_rejected": 13,
+    "cumulative_coverage_failures": 0,
+    "cumulative_defensive_branch_executions": 0
+  }
+}

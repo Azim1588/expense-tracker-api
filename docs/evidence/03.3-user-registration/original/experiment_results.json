@@ -1,0 +1,2565 @@
+{
+  "metadata": {
+    "repository": "C:\\Users\\ABAIS\\Expense_Tracker_Backend",
+    "experiment_workspace": "C:\\Temp\\REG-03.7.10-experiments",
+    "schemas_module": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+    "password": "example secure synthetic password",
+    "direct_validation_options": {
+      "allow_smtputf8": true,
+      "allow_empty_local": false,
+      "allow_quoted_local": false,
+      "allow_display_name": false,
+      "allow_domain_literal": false,
+      "check_deliverability": false
+    }
+  },
+  "experiments": {
+    "COV-EXP-01": [
+      {
+        "experiment": "COV-EXP-01",
+        "case": "C1-1",
+        "raw": "user@example.com",
+        "before_validator_output": "user@example.com",
+        "pydantic_email_output": {
+          "accepted": true,
+          "output": "user@example.com",
+          "error": null
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@example.com",
+          "ascii": "user@example.com",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@example.com",
+          "errors": []
+        },
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-01",
+        "case": "C1-2",
+        "raw": "USER@EXAMPLE.COM",
+        "before_validator_output": "user@example.com",
+        "pydantic_email_output": {
+          "accepted": true,
+          "output": "USER@example.com",
+          "error": null
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "USER@example.com",
+          "ascii": "USER@example.com",
+          "local": "USER",
+          "ascii_local": "USER",
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@example.com",
+          "errors": []
+        },
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-01",
+        "case": "C1-3",
+        "raw": "  USER@example.com  ",
+        "before_validator_output": "user@example.com",
+        "pydantic_email_output": {
+          "accepted": true,
+          "output": "USER@example.com",
+          "error": null
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address contains invalid characters before the @-sign: SPACE."
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@example.com",
+          "errors": []
+        },
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-01",
+        "case": "C1-4",
+        "raw": "invalid-email",
+        "before_validator_output": "invalid-email",
+        "pydantic_email_output": {
+          "accepted": false,
+          "output": null,
+          "error": [
+            "value_error"
+          ],
+          "details": [
+            {
+              "type": "value_error",
+              "loc": [],
+              "msg": "value is not a valid email address: An email address must have an @-sign."
+            }
+          ]
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "An email address must have an @-sign."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: An email address must have an @-sign."
+            }
+          ]
+        },
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-01",
+        "case": "C1-5",
+        "raw": "user@xn--bcher-kva.de",
+        "before_validator_output": "user@xn--bcher-kva.de",
+        "pydantic_email_output": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "error": null
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@bücher.de",
+          "ascii": "user@xn--bcher-kva.de",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "errors": []
+        },
+        "executed_lines": [
+          78,
+          84,
+          90,
+          92,
+          98,
+          105,
+          111,
+          117,
+          124,
+          130,
+          136,
+          146,
+          147,
+          155
+        ],
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-02": [
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-1",
+        "raw": "josé@example.com",
+        "code_points": [
+          "U+006A",
+          "U+006F",
+          "U+0073",
+          "U+00E9",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "josé@example.com",
+        "nfc_normalized_local": "josé",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "josé@example.com",
+          "ascii": null,
+          "local": "josé",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "josé@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-2",
+        "raw": "josé@example.com",
+        "code_points": [
+          "U+006A",
+          "U+006F",
+          "U+0073",
+          "U+0065",
+          "U+0301",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "josé@example.com",
+        "nfc_normalized_local": "josé",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "josé@example.com",
+          "ascii": null,
+          "local": "josé",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "josé@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-3",
+        "raw": "JOSÉ@example.com",
+        "code_points": [
+          "U+004A",
+          "U+004F",
+          "U+0053",
+          "U+00C9",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "josé@example.com",
+        "nfc_normalized_local": "JOSÉ",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "JOSÉ@example.com",
+          "ascii": null,
+          "local": "JOSÉ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "josé@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-4",
+        "raw": "JOSÉ@example.com",
+        "code_points": [
+          "U+004A",
+          "U+004F",
+          "U+0053",
+          "U+0045",
+          "U+0301",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "josé@example.com",
+        "nfc_normalized_local": "JOSÉ",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "JOSÉ@example.com",
+          "ascii": null,
+          "local": "JOSÉ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "josé@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-5",
+        "raw": "Å@example.com",
+        "code_points": [
+          "U+212B",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "å@example.com",
+        "nfc_normalized_local": "Å",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "Å@example.com",
+          "ascii": null,
+          "local": "Å",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "å@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-02",
+        "case": "C2-6",
+        "raw": "ẛ̣@example.com",
+        "code_points": [
+          "U+1E9B",
+          "U+0323",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ẛ̣@example.com",
+        "nfc_normalized_local": "ẛ̣",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ẛ̣@example.com",
+          "ascii": null,
+          "local": "ẛ̣",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ẛ̣@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-03": {
+      "candidate_discovery": {
+        "search_space": "All valid Unicode scalar values; canonical decomposition mappings; each combining character after ASCII A",
+        "excluded": "Surrogate code points",
+        "examined": 1113766,
+        "unique": 1113721,
+        "violations": 0,
+        "violations_detail": []
+      },
+      "email_compatibility_cases": []
+    },
+    "COV-EXP-04": [
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-1",
+        "raw": "JOSÉ@example.com",
+        "code_points": [
+          "U+004A",
+          "U+004F",
+          "U+0053",
+          "U+00C9",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "josé@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "JOSÉ@example.com",
+          "ascii": null,
+          "local": "JOSÉ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "josé@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-2",
+        "raw": "ΟΣ@example.com",
+        "code_points": [
+          "U+039F",
+          "U+03A3",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ος@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ΟΣ@example.com",
+          "ascii": null,
+          "local": "ΟΣ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ος@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-3",
+        "raw": "İ@example.com",
+        "code_points": [
+          "U+0130",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "i̇@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "İ@example.com",
+          "ascii": null,
+          "local": "İ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "i̇@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-4",
+        "raw": "ı@example.com",
+        "code_points": [
+          "U+0131",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ı@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ı@example.com",
+          "ascii": null,
+          "local": "ı",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ı@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-5",
+        "raw": "ẞ@example.com",
+        "code_points": [
+          "U+1E9E",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ß@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ẞ@example.com",
+          "ascii": null,
+          "local": "ẞ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ß@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": false,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-6",
+        "raw": "ß@example.com",
+        "code_points": [
+          "U+00DF",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ß@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ß@example.com",
+          "ascii": null,
+          "local": "ß",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ß@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-04",
+        "case": "C4-7",
+        "raw": "ﬅ@example.com",
+        "code_points": [
+          "U+FB05",
+          "U+0040",
+          "U+0065",
+          "U+0078",
+          "U+0061",
+          "U+006D",
+          "U+0070",
+          "U+006C",
+          "U+0065",
+          "U+002E",
+          "U+0063",
+          "U+006F",
+          "U+006D"
+        ],
+        "before_validator_output": "ﬅ@example.com",
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "ﬅ@example.com",
+          "ascii": null,
+          "local": "ﬅ",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "ﬅ@example.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-05": [
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-1",
+        "raw": "user@bücher.de",
+        "raw_domain": "bücher.de",
+        "lowercased_domain": "bücher.de",
+        "uts46_representation": "xn--bcher-kva.de",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@bücher.de",
+          "ascii": "user@xn--bcher-kva.de",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-2",
+        "raw": "user@BÜCHER.DE",
+        "raw_domain": "BÜCHER.DE",
+        "lowercased_domain": "bücher.de",
+        "uts46_representation": "xn--bcher-kva.de",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@bücher.de",
+          "ascii": "user@xn--bcher-kva.de",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-3",
+        "raw": "user@xn--bcher-kva.de",
+        "raw_domain": "xn--bcher-kva.de",
+        "lowercased_domain": "xn--bcher-kva.de",
+        "uts46_representation": "xn--bcher-kva.de",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@bücher.de",
+          "ascii": "user@xn--bcher-kva.de",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-4",
+        "raw": "user@XN--BCHER-KVA.DE",
+        "raw_domain": "XN--BCHER-KVA.DE",
+        "lowercased_domain": "xn--bcher-kva.de",
+        "uts46_representation": "xn--bcher-kva.de",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@bücher.de",
+          "ascii": "user@xn--bcher-kva.de",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@bücher.de",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-5",
+        "raw": "user@例え.テスト",
+        "raw_domain": "例え.テスト",
+        "lowercased_domain": "例え.テスト",
+        "uts46_representation": "xn--r8jz45g.xn--zckzah",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@例え.テスト",
+          "ascii": "user@xn--r8jz45g.xn--zckzah",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "例え.テスト",
+          "ascii_domain": "xn--r8jz45g.xn--zckzah",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@例え.テスト",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-6",
+        "raw": "user@K.com",
+        "raw_domain": "K.com",
+        "lowercased_domain": "k.com",
+        "uts46_representation": "k.com",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@k.com",
+          "ascii": "user@k.com",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "k.com",
+          "ascii_domain": "k.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@k.com",
+          "errors": []
+        },
+        "lowercase_invariant": true,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-05",
+        "case": "C5-7",
+        "raw": "user@exam‍ple.com",
+        "raw_domain": "exam‍ple.com",
+        "lowercased_domain": "exam‍ple.com",
+        "uts46_representation": "example.com",
+        "reconstructed_unicode_domain": null,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address contains unsafe characters: ZERO WIDTH JOINER."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address contains unsafe characters: ZERO WIDTH JOINER."
+            }
+          ]
+        },
+        "lowercase_invariant": null,
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-06": [
+      {
+        "experiment": "COV-EXP-06",
+        "case": "C6-1",
+        "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 253,
+        "original_utf8_bytes": 253,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii_local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii_domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-06",
+        "case": "C6-2",
+        "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 254,
+        "original_utf8_bytes": 254,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii_local": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "ascii_domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-06",
+        "case": "C6-3",
+        "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 255,
+        "original_utf8_bytes": 255,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long (1 character too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long (1 character too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-06",
+        "case": "C6-4",
+        "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 256,
+        "original_utf8_bytes": 256,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long (2 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long (2 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-06",
+        "case": "C6-padded",
+        "raw": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+        "before_validator_output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 258,
+        "original_utf8_bytes": 258,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address contains invalid characters before the @-sign: SPACE."
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-07": [
+      {
+        "experiment": "COV-EXP-07",
+        "case": "C7-1",
+        "target": 253,
+        "raw": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+        "before_validator_output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+        "original_chars": 134,
+        "original_utf8_bytes": 253,
+        "normalized_chars": 134,
+        "normalized_utf8_bytes": 253,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+          "ascii": null,
+          "local": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-07",
+        "case": "C7-2",
+        "target": 254,
+        "raw": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+        "before_validator_output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+        "original_chars": 133,
+        "original_utf8_bytes": 254,
+        "normalized_chars": 133,
+        "normalized_utf8_bytes": 254,
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+          "ascii": null,
+          "local": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+          "ascii_local": null,
+          "domain": "example.com",
+          "ascii_domain": "example.com",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-07",
+        "case": "C7-3",
+        "target": 255,
+        "raw": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+        "before_validator_output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüabc@example.com",
+        "original_chars": 135,
+        "original_utf8_bytes": 255,
+        "normalized_chars": null,
+        "normalized_utf8_bytes": null,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long (1 character too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long (1 character too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-07",
+        "case": "C7-4",
+        "target": 256,
+        "raw": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+        "before_validator_output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@example.com",
+        "original_chars": 134,
+        "original_utf8_bytes": 256,
+        "normalized_chars": null,
+        "normalized_utf8_bytes": null,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long (1-2 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long (1-2 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-07",
+        "case": "C7-254chars",
+        "raw": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 254,
+        "original_utf8_bytes": 318,
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long (32-64 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long (32-64 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-08": [
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-label-1",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+        "label_chars": 62,
+        "label_utf8_bytes": 62,
+        "idna_observation": {
+          "accepted": true,
+          "ascii": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "ascii": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "ascii_domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-label-2",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+        "label_chars": 63,
+        "label_utf8_bytes": 63,
+        "idna_observation": {
+          "accepted": true,
+          "ascii": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "ascii": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "local": "user",
+          "ascii_local": "user",
+          "domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "ascii_domain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-label-3",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+        "label_chars": 64,
+        "label_utf8_bytes": 64,
+        "idna_observation": {
+          "accepted": false,
+          "error": "IDNAError: Label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "After the @-sign, periods cannot be separated by so many characters (1 character too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: After the @-sign, periods cannot be separated by so many characters (1 character too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-domain-1",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain_chars": 252,
+        "domain_utf8_bytes": 252,
+        "idna_observation": {
+          "accepted": false,
+          "error": "IDNAError: Label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "After the @-sign, periods cannot be separated by so many characters (189 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: After the @-sign, periods cannot be separated by so many characters (189 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-domain-2",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain_chars": 253,
+        "domain_utf8_bytes": 253,
+        "idna_observation": {
+          "accepted": false,
+          "error": "IDNAError: Label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "After the @-sign, periods cannot be separated by so many characters (190 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: After the @-sign, periods cannot be separated by so many characters (190 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-08",
+        "case": "C8-domain-3",
+        "raw": "user@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "domain_chars": 254,
+        "domain_utf8_bytes": 254,
+        "idna_observation": {
+          "accepted": false,
+          "error": "IDNAError: Label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The email address is too long after the @-sign (1 character too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The email address is too long after the @-sign (1 character too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-09": [
+      {
+        "experiment": "COV-EXP-09",
+        "case": "C9-1",
+        "raw": "bücher@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "before_validator_output": "bücher@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "original_chars": 247,
+        "original_utf8_bytes": 248,
+        "normalized_unicode": "bücher@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "normalized_unicode_chars": 247,
+        "normalized_unicode_utf8_bytes": 248,
+        "idna_observation": {
+          "error": "UnicodeEncodeError: 'idna' codec can't encode characters in position 0-239: label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "After the @-sign, periods cannot be separated by so many characters (177 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: After the @-sign, periods cannot be separated by so many characters (177 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-09",
+        "case": "C9-2",
+        "raw": "bücher@bücher.de",
+        "before_validator_output": "bücher@bücher.de",
+        "original_chars": 16,
+        "original_utf8_bytes": 18,
+        "normalized_unicode": "bücher@bücher.de",
+        "normalized_unicode_chars": 16,
+        "normalized_unicode_utf8_bytes": 18,
+        "idna_observation": {
+          "ascii_domain": "xn--bcher-kva.de",
+          "ascii_domain_length": 16,
+          "ascii_email_length": 23,
+          "ascii_email_utf8_bytes": 24
+        },
+        "dependency_output": {
+          "accepted": true,
+          "normalized": "bücher@bücher.de",
+          "ascii": null,
+          "local": "bücher",
+          "ascii_local": null,
+          "domain": "bücher.de",
+          "ascii_domain": "xn--bcher-kva.de",
+          "error": null
+        },
+        "actual_model": {
+          "accepted": true,
+          "output": "bücher@bücher.de",
+          "errors": []
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-09",
+        "case": "C9-3",
+        "raw": "a@üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+        "before_validator_output": "a@üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+        "original_chars": 127,
+        "original_utf8_bytes": 252,
+        "normalized_unicode": "a@üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+        "normalized_unicode_chars": 127,
+        "normalized_unicode_utf8_bytes": 252,
+        "idna_observation": {
+          "error": "UnicodeEncodeError: 'idna' codec can't encode characters in position 0-124: label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "The part after the @-sign is invalid (Label too long)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: The part after the @-sign is invalid (Label too long)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      },
+      {
+        "experiment": "COV-EXP-09",
+        "case": "C9-4",
+        "raw": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "before_validator_output": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "original_chars": 249,
+        "original_utf8_bytes": 249,
+        "normalized_unicode": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "normalized_unicode_chars": 249,
+        "normalized_unicode_utf8_bytes": 249,
+        "idna_observation": {
+          "error": "UnicodeEncodeError: 'idna' codec can't encode characters in position 0-246: label too long"
+        },
+        "dependency_output": {
+          "accepted": false,
+          "normalized": null,
+          "ascii": null,
+          "error": "After the @-sign, periods cannot be separated by so many characters (184 characters too many)."
+        },
+        "actual_model": {
+          "accepted": false,
+          "output": null,
+          "errors": [
+            {
+              "type": "value_error",
+              "loc": [
+                "email"
+              ],
+              "msg": "value is not a valid email address: After the @-sign, periods cannot be separated by so many characters (184 characters too many)."
+            }
+          ]
+        },
+        "branches": {
+          "105_to_106": false,
+          "111_to_112": false
+        }
+      }
+    ],
+    "COV-EXP-10": {
+      "mailbox_count": 15,
+      "mailbox_names": [
+        "info",
+        "marketing",
+        "sales",
+        "support",
+        "abuse",
+        "noc",
+        "security",
+        "postmaster",
+        "hostmaster",
+        "usenet",
+        "news",
+        "webmaster",
+        "www",
+        "uucp",
+        "ftp"
+      ],
+      "cases": [
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-0-1",
+          "mailbox_name": "info",
+          "raw": "INFO@example.com",
+          "before_validator_output": "info@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "info@example.com",
+            "ascii": "info@example.com",
+            "local": "info",
+            "ascii_local": "info",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "info@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-0-2",
+          "mailbox_name": "info",
+          "raw": "Info@example.com",
+          "before_validator_output": "info@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "info@example.com",
+            "ascii": "info@example.com",
+            "local": "info",
+            "ascii_local": "info",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "info@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-1-1",
+          "mailbox_name": "marketing",
+          "raw": "MARKETING@example.com",
+          "before_validator_output": "marketing@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "marketing@example.com",
+            "ascii": "marketing@example.com",
+            "local": "marketing",
+            "ascii_local": "marketing",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "marketing@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-1-2",
+          "mailbox_name": "marketing",
+          "raw": "Marketing@example.com",
+          "before_validator_output": "marketing@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "marketing@example.com",
+            "ascii": "marketing@example.com",
+            "local": "marketing",
+            "ascii_local": "marketing",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "marketing@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-2-1",
+          "mailbox_name": "sales",
+          "raw": "SALES@example.com",
+          "before_validator_output": "sales@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "sales@example.com",
+            "ascii": "sales@example.com",
+            "local": "sales",
+            "ascii_local": "sales",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "sales@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-2-2",
+          "mailbox_name": "sales",
+          "raw": "Sales@example.com",
+          "before_validator_output": "sales@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "sales@example.com",
+            "ascii": "sales@example.com",
+            "local": "sales",
+            "ascii_local": "sales",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "sales@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-3-1",
+          "mailbox_name": "support",
+          "raw": "SUPPORT@example.com",
+          "before_validator_output": "support@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "support@example.com",
+            "ascii": "support@example.com",
+            "local": "support",
+            "ascii_local": "support",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "support@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-3-2",
+          "mailbox_name": "support",
+          "raw": "Support@example.com",
+          "before_validator_output": "support@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "support@example.com",
+            "ascii": "support@example.com",
+            "local": "support",
+            "ascii_local": "support",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "support@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-4-1",
+          "mailbox_name": "abuse",
+          "raw": "ABUSE@example.com",
+          "before_validator_output": "abuse@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "abuse@example.com",
+            "ascii": "abuse@example.com",
+            "local": "abuse",
+            "ascii_local": "abuse",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "abuse@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-4-2",
+          "mailbox_name": "abuse",
+          "raw": "Abuse@example.com",
+          "before_validator_output": "abuse@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "abuse@example.com",
+            "ascii": "abuse@example.com",
+            "local": "abuse",
+            "ascii_local": "abuse",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "abuse@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-5-1",
+          "mailbox_name": "noc",
+          "raw": "NOC@example.com",
+          "before_validator_output": "noc@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "noc@example.com",
+            "ascii": "noc@example.com",
+            "local": "noc",
+            "ascii_local": "noc",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "noc@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-5-2",
+          "mailbox_name": "noc",
+          "raw": "Noc@example.com",
+          "before_validator_output": "noc@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "noc@example.com",
+            "ascii": "noc@example.com",
+            "local": "noc",
+            "ascii_local": "noc",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "noc@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-6-1",
+          "mailbox_name": "security",
+          "raw": "SECURITY@example.com",
+          "before_validator_output": "security@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "security@example.com",
+            "ascii": "security@example.com",
+            "local": "security",
+            "ascii_local": "security",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "security@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-6-2",
+          "mailbox_name": "security",
+          "raw": "Security@example.com",
+          "before_validator_output": "security@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "security@example.com",
+            "ascii": "security@example.com",
+            "local": "security",
+            "ascii_local": "security",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "security@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-7-1",
+          "mailbox_name": "postmaster",
+          "raw": "POSTMASTER@example.com",
+          "before_validator_output": "postmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "postmaster@example.com",
+            "ascii": "postmaster@example.com",
+            "local": "postmaster",
+            "ascii_local": "postmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "postmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-7-2",
+          "mailbox_name": "postmaster",
+          "raw": "Postmaster@example.com",
+          "before_validator_output": "postmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "postmaster@example.com",
+            "ascii": "postmaster@example.com",
+            "local": "postmaster",
+            "ascii_local": "postmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "postmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-8-1",
+          "mailbox_name": "hostmaster",
+          "raw": "HOSTMASTER@example.com",
+          "before_validator_output": "hostmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "hostmaster@example.com",
+            "ascii": "hostmaster@example.com",
+            "local": "hostmaster",
+            "ascii_local": "hostmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "hostmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-8-2",
+          "mailbox_name": "hostmaster",
+          "raw": "Hostmaster@example.com",
+          "before_validator_output": "hostmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "hostmaster@example.com",
+            "ascii": "hostmaster@example.com",
+            "local": "hostmaster",
+            "ascii_local": "hostmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "hostmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-9-1",
+          "mailbox_name": "usenet",
+          "raw": "USENET@example.com",
+          "before_validator_output": "usenet@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "usenet@example.com",
+            "ascii": "usenet@example.com",
+            "local": "usenet",
+            "ascii_local": "usenet",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "usenet@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-9-2",
+          "mailbox_name": "usenet",
+          "raw": "Usenet@example.com",
+          "before_validator_output": "usenet@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "usenet@example.com",
+            "ascii": "usenet@example.com",
+            "local": "usenet",
+            "ascii_local": "usenet",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "usenet@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-10-1",
+          "mailbox_name": "news",
+          "raw": "NEWS@example.com",
+          "before_validator_output": "news@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "news@example.com",
+            "ascii": "news@example.com",
+            "local": "news",
+            "ascii_local": "news",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "news@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-10-2",
+          "mailbox_name": "news",
+          "raw": "News@example.com",
+          "before_validator_output": "news@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "news@example.com",
+            "ascii": "news@example.com",
+            "local": "news",
+            "ascii_local": "news",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "news@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-11-1",
+          "mailbox_name": "webmaster",
+          "raw": "WEBMASTER@example.com",
+          "before_validator_output": "webmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "webmaster@example.com",
+            "ascii": "webmaster@example.com",
+            "local": "webmaster",
+            "ascii_local": "webmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "webmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-11-2",
+          "mailbox_name": "webmaster",
+          "raw": "Webmaster@example.com",
+          "before_validator_output": "webmaster@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "webmaster@example.com",
+            "ascii": "webmaster@example.com",
+            "local": "webmaster",
+            "ascii_local": "webmaster",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "webmaster@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-12-1",
+          "mailbox_name": "www",
+          "raw": "WWW@example.com",
+          "before_validator_output": "www@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "www@example.com",
+            "ascii": "www@example.com",
+            "local": "www",
+            "ascii_local": "www",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "www@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-12-2",
+          "mailbox_name": "www",
+          "raw": "Www@example.com",
+          "before_validator_output": "www@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "www@example.com",
+            "ascii": "www@example.com",
+            "local": "www",
+            "ascii_local": "www",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "www@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-13-1",
+          "mailbox_name": "uucp",
+          "raw": "UUCP@example.com",
+          "before_validator_output": "uucp@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "uucp@example.com",
+            "ascii": "uucp@example.com",
+            "local": "uucp",
+            "ascii_local": "uucp",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "uucp@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-13-2",
+          "mailbox_name": "uucp",
+          "raw": "Uucp@example.com",
+          "before_validator_output": "uucp@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "uucp@example.com",
+            "ascii": "uucp@example.com",
+            "local": "uucp",
+            "ascii_local": "uucp",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "uucp@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-14-1",
+          "mailbox_name": "ftp",
+          "raw": "FTP@example.com",
+          "before_validator_output": "ftp@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "ftp@example.com",
+            "ascii": "ftp@example.com",
+            "local": "ftp",
+            "ascii_local": "ftp",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "ftp@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        },
+        {
+          "experiment": "COV-EXP-10",
+          "case": "C10-14-2",
+          "mailbox_name": "ftp",
+          "raw": "Ftp@example.com",
+          "before_validator_output": "ftp@example.com",
+          "dependency_output": {
+            "accepted": true,
+            "normalized": "ftp@example.com",
+            "ascii": "ftp@example.com",
+            "local": "ftp",
+            "ascii_local": "ftp",
+            "domain": "example.com",
+            "ascii_domain": "example.com",
+            "error": null
+          },
+          "actual_model": {
+            "accepted": true,
+            "output": "ftp@example.com",
+            "errors": []
+          },
+          "lowercase_invariant": true,
+          "branches": {
+            "105_to_106": false,
+            "111_to_112": false
+          }
+        }
+      ]
+    }
+  },
+  "totals": {
+    "cases": 75,
+    "model_validations": 75
+  },
+  "branch_executions": [],
+  "source_evidence": {
+    "email_validator_package": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+    "length_constants": {
+      "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\rfc_constants.py",
+      "start_line": 41,
+      "end_line": 49,
+      "excerpt": "41: # explains the maximum length of an email address is 254 octets based on RFC 5321 4.5.3.1.3. A\n42: # maximum local part length is also given at RFC 5321 4.5.3.1.1.\n43: #\n44: # But RFC 5321 4.5.3.1 says that these (and other) limits are in a sense suggestions, and longer\n45: # local parts have been seen in the wild. Consequntely, the local part length is only checked\n46: # in \"strict\" mode. Although the email address maximum length is also somewhat of a suggestion,\n47: # I don't like the idea of having no length checks performed, so I'm leaving that to always be\n48: # checked.\n49: EMAIL_MAX_LENGTH = 254"
+    },
+    "case_insensitive_mailboxes": {
+      "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\rfc_constants.py",
+      "start_line": 59,
+      "end_line": 62,
+      "excerpt": "59: CASE_INSENSITIVE_MAILBOX_NAMES = [\n60:     'info', 'marketing', 'sales', 'support',  # section 3\n61:     'abuse', 'noc', 'security',  # section 4\n62:     'postmaster', 'hostmaster', 'usenet', 'news', 'webmaster', 'www', 'uucp', 'ftp',  # section 5"
+    },
+    "normalized_address_length_check": {
+      "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+      "start_line": 760,
+      "end_line": 794,
+      "excerpt": "760:     #    part, we use that (and not the unnormalized local part).\n761:     #\n762:     # In all cases, the length is checked in UTF-8 because the SMTPUTF8\n763:     # extension to SMTP validates the length in bytes.\n764: \n765:     addresses_to_check = [\n766:         (addrinfo.original, None),\n767:         (addrinfo.normalized, \"after normalization\"),\n768:         ((addrinfo.ascii_local_part or addrinfo.local_part or \"\") + \"@\" + addrinfo.ascii_domain, \"when the part after the @-sign is converted to IDNA ASCII\"),\n769:     ]\n770: \n771:     for addr, reason in addresses_to_check:\n772:         addr_len = len(addr)\n773:         addr_utf8_len = len(addr.encode(\"utf8\"))\n774:         diff = addr_utf8_len - EMAIL_MAX_LENGTH\n775:         if diff > 0:\n776:             if reason is None and addr_len == addr_utf8_len:\n777:                 # If there is no normalization or transcoding,\n778:                 # we can give a simple count of the number of\n779:                 # characters over the limit.\n780:                 reason = get_length_reason(addr, limit=EMAIL_MAX_LENGTH)\n781:             elif reason is None:\n782:                 # If there is no normalization but there is\n783:                 # some transcoding to UTF-8, we can compute\n784:                 # the minimum number of characters over the\n785:                 # limit by dividing the number of bytes over\n786:                 # the limit by the maximum number of bytes\n787:                 # per character.\n788:                 mbpc = max(len(c.encode(\"utf8\")) for c in addr)\n789:                 mchars = max(1, diff // mbpc)\n790:                 suffix = \"s\" if diff > 1 else \"\"\n791:                 if mchars == diff:\n792:                     reason = f\"({diff} character{suffix} too many)\"\n793:                 else:\n794:                     reason = f\"({mchars}-{diff} character{suffix} too many)\""
+    },
+    "length_rejection": {
+      "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+      "start_line": 790,
+      "end_line": 798,
+      "excerpt": "790:                 suffix = \"s\" if diff > 1 else \"\"\n791:                 if mchars == diff:\n792:                     reason = f\"({diff} character{suffix} too many)\"\n793:                 else:\n794:                     reason = f\"({mchars}-{diff} character{suffix} too many)\"\n795:             else:\n796:                 # Since there is normalization, the number of\n797:                 # characters in the input that need to change is\n798:                 # impossible to know."
+    },
+    "rfc2142_normalization": {
+      "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+      "start_line": 148,
+      "end_line": 153,
+      "excerpt": "148:     # to lowercase.\n149:     # RFC 2142\n150:     if ret.ascii_local_part is not None \\\n151:        and ret.ascii_local_part.lower() in CASE_INSENSITIVE_MAILBOX_NAMES \\\n152:        and ret.local_part is not None:\n153:         ret.ascii_local_part = ret.ascii_local_part.lower()"
+    },
+    "return_normalized_address": "ValidatedEmail.normalized is populated and returned by validate_email."
+  },
+  "discovered_unicode_counterexamples": [],
+  "valid_email_counterexamples": [],
+  "branch_summary": {
+    "105_to_106_executions": 0,
+    "111_to_112_executions": 0,
+    "executed_cases": []
+  }
+}

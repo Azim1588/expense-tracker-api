@@ -21,7 +21,7 @@ Engineering decisions are supported by automated tests, experimental measurement
 | 02 | [PostgreSQL Integration](02-postgresql-integration.md) | Complete |
 | 03.1 | [User Model and Database Migration](03.1-user-model-and-migration.md) | Complete |
 | 03.2 | [Password Hashing and Security](03.2-password-security.md) | Password utilities and historical memory/capacity analysis complete; authentication and deployment validation pending |
-| 03.3 | [User Registration](03.3-user-registration.md) | Requirements and API contract approved; implementation pending |
+| 03.3 | [User Registration](03.3-user-registration.md) | Requirements and API contract approved; Pydantic schemas and 281 schema tests complete; conditional documentation acceptance; Git preservation and registration service pending |
 
 ## 3. Current Application Capabilities
 
@@ -75,6 +75,29 @@ Engineering decisions are supported by automated tests, experimental measurement
 - Comparative text and JSON report generation.
 
 Authentication endpoints, JWT token management, and production concurrency enforcement are not yet implemented.
+
+## 2.1 Registration Schema Milestone Roadmap
+
+| Milestone | Status |
+|---|---|
+| REG-01 — Requirements | Complete |
+| REG-02 — API and security design | Complete |
+| REG-03.1–03.6 — Schema design and implementation | Complete |
+| REG-03.7 — Schema testing | Complete |
+| REG-03.8.1 — Documentation discovery | Complete |
+| REG-03.8.2 — Historical reconciliation | Complete |
+| REG-03.8.3 — ADR documentation | Complete |
+| REG-03.8.4 — Evidence preservation | Complete in the working tree |
+| REG-03.8.5 — Documentation reconciliation | Conditional acceptance complete |
+| REG-03.8.6 — Documentation verification | Conditional acceptance and final status reconciliation complete |
+| REG-03.8.7 — Git preservation | Pending |
+| REG-04 — Registration service | Pending |
+| REG-05 — Persistence | Pending |
+| REG-06 — Endpoint | Pending |
+| REG-07 — Exception handling | Pending |
+| REG-08 — Integration testing | Pending |
+| REG-09 — Concurrency validation | Pending |
+| REG-10 — Feature acceptance | Pending |
 
 ## 4. Accepted Historical Results
 

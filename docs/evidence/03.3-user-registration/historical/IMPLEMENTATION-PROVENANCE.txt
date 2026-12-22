@@ -1,0 +1,22 @@
+Historical UserCreate implementation provenance
+
+Authoritative source:
+- Commit: d1900fbc498156fcedc5533a0a94cace2feec0c3
+- Subject: feat(registration): implement UserCreate validation schema
+- Parent: d46470b68db57ca5a44e14b0afebb2a98be36684
+- Commit date: 2026-12-18T19:48:02-06:00
+- Changed file: schemas.py
+- Diff summary: 111 insertions, 2 deletions
+- Ancestry: verified as an ancestor of HEAD
+
+Previously exported diff:
+- Path at export time: C:\Users\ABAIS\AppData\Local\Temp\REG-03.8.2.5-UserCreate-implementation.diff
+- Previously reported size: 3846 bytes
+- Previously reported SHA-256: F99DED07BB7B75442B411D00BAD3175D5699158E0D236F0A9F379AB47D9BA6F5
+- The export remains available and matched the previously reported checksum during REG-03.8.4 verification.
+
+Classification:
+- The Git commit is the authoritative historical source.
+- This summary is a publication-safe derived record.
+- It does not independently republish author email or commit contact information.
+- The complete historical diff export was not copied into the repository because this evidence package distinguishes the authoritative commit source from the original machine-local export.

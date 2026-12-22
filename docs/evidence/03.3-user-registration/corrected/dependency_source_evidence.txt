@@ -1,0 +1,44 @@
+{
+  "normalized_email_construction": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+    "start_line": 162,
+    "end_line": 174,
+    "excerpt": "162:         # Parse the address in the domain literal and get back a normalized domain.\n163:         domain_literal_info = validate_email_domain_literal(domain_part[1:-1])\n164:         if not allow_domain_literal:\n165:             raise EmailSyntaxError(\"A bracketed IP address after the @-sign is not allowed here.\")\n166:         ret.domain = domain_literal_info[\"domain\"]\n167:         ret.ascii_domain = domain_literal_info[\"domain\"]  # Domain literals are always ASCII.\n168:         ret.domain_address = domain_literal_info[\"domain_address\"]\n169:         is_domain_literal = True  # Prevent deliverability checks.\n170: \n171:     else:\n172:         # Check the syntax of the domain and get back a normalized\n173:         # internationalized and ASCII form.\n174:         domain_name_info = validate_email_domain_name(domain_part, test_environment=test_environment, globally_deliverable=globally_deliverable)"
+  },
+  "length_validation_invocation": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+    "start_line": 188,
+    "end_line": 188,
+    "excerpt": "188:     validate_email_length(ret)"
+  },
+  "length_utf8_measurement": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+    "start_line": 765,
+    "end_line": 775,
+    "excerpt": "765:     addresses_to_check = [\n766:         (addrinfo.original, None),\n767:         (addrinfo.normalized, \"after normalization\"),\n768:         ((addrinfo.ascii_local_part or addrinfo.local_part or \"\") + \"@\" + addrinfo.ascii_domain, \"when the part after the @-sign is converted to IDNA ASCII\"),\n769:     ]\n770: \n771:     for addr, reason in addresses_to_check:\n772:         addr_len = len(addr)\n773:         addr_utf8_len = len(addr.encode(\"utf8\"))\n774:         diff = addr_utf8_len - EMAIL_MAX_LENGTH\n775:         if diff > 0:"
+  },
+  "length_rejection": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+    "start_line": 774,
+    "end_line": 794,
+    "excerpt": "774:         diff = addr_utf8_len - EMAIL_MAX_LENGTH\n775:         if diff > 0:\n776:             if reason is None and addr_len == addr_utf8_len:\n777:                 # If there is no normalization or transcoding,\n778:                 # we can give a simple count of the number of\n779:                 # characters over the limit.\n780:                 reason = get_length_reason(addr, limit=EMAIL_MAX_LENGTH)\n781:             elif reason is None:\n782:                 # If there is no normalization but there is\n783:                 # some transcoding to UTF-8, we can compute\n784:                 # the minimum number of characters over the\n785:                 # limit by dividing the number of bytes over\n786:                 # the limit by the maximum number of bytes\n787:                 # per character.\n788:                 mbpc = max(len(c.encode(\"utf8\")) for c in addr)\n789:                 mchars = max(1, diff // mbpc)\n790:                 suffix = \"s\" if diff > 1 else \"\"\n791:                 if mchars == diff:\n792:                     reason = f\"({diff} character{suffix} too many)\"\n793:                 else:\n794:                     reason = f\"({mchars}-{diff} character{suffix} too many)\""
+  },
+  "post_length_processing": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+    "start_line": 188,
+    "end_line": 210,
+    "excerpt": "188:     validate_email_length(ret)\n189: \n190:     # Check that a display name is permitted. It's the last syntax check\n191:     # because we always check against optional parsing features last.\n192:     if display_name is not None and not allow_display_name:\n193:         raise EmailSyntaxError(\"A display name and angle brackets around the email address are not permitted here.\")\n194: \n195:     if check_deliverability and not test_environment:\n196:         # Validate the email address's deliverability using DNS\n197:         # and update the returned ValidatedEmail object with metadata.\n198: \n199:         if is_domain_literal:\n200:             # There is nothing to check --- skip deliverability checks.\n201:             return ret\n202: \n203:         # Lazy load `deliverability` as it is slow to import (due to dns.resolver)\n204:         from .deliverability import validate_email_deliverability\n205:         deliverability_info = validate_email_deliverability(\n206:             ret.ascii_domain, ret.domain, timeout, dns_resolver\n207:         )\n208:         mx = deliverability_info.get(\"mx\")\n209:         if mx is not None:\n210:             ret.mx = mx"
+  },
+  "return_normalized_value": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+    "start_line": 210,
+    "end_line": 210,
+    "excerpt": "210:             ret.mx = mx"
+  },
+  "pydantic_normalized_extraction": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\pydantic\\networks.py",
+    "start_line": 1405,
+    "end_line": 1412,
+    "excerpt": "1405:         parts = email_validator.validate_email(email, check_deliverability=False)\n1406:     except email_validator.EmailNotValidError as e:\n1407:         raise PydanticCustomError(\n1408:             'value_error', 'value is not a valid email address: {reason}', {'reason': str(e.args[0])}\n1409:         ) from e\n1410: \n1411:     email = parts.normalized\n1412:     assert email is not None"
+  }
+}

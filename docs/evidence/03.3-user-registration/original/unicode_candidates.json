@@ -1,0 +1,11 @@
+{
+  "search_statistics": {
+    "search_space": "All valid Unicode scalar values; canonical decomposition mappings; each combining character after ASCII A",
+    "excluded": "Surrogate code points",
+    "examined": 1113766,
+    "unique": 1113721,
+    "violations": 0,
+    "violations_detail": []
+  },
+  "counterexamples": []
+}

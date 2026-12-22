@@ -1,0 +1,34 @@
+{
+  "email_validator_package": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+  "length_constants": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\rfc_constants.py",
+    "start_line": 41,
+    "end_line": 49,
+    "excerpt": "41: # explains the maximum length of an email address is 254 octets based on RFC 5321 4.5.3.1.3. A\n42: # maximum local part length is also given at RFC 5321 4.5.3.1.1.\n43: #\n44: # But RFC 5321 4.5.3.1 says that these (and other) limits are in a sense suggestions, and longer\n45: # local parts have been seen in the wild. Consequntely, the local part length is only checked\n46: # in \"strict\" mode. Although the email address maximum length is also somewhat of a suggestion,\n47: # I don't like the idea of having no length checks performed, so I'm leaving that to always be\n48: # checked.\n49: EMAIL_MAX_LENGTH = 254"
+  },
+  "case_insensitive_mailboxes": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\rfc_constants.py",
+    "start_line": 59,
+    "end_line": 62,
+    "excerpt": "59: CASE_INSENSITIVE_MAILBOX_NAMES = [\n60:     'info', 'marketing', 'sales', 'support',  # section 3\n61:     'abuse', 'noc', 'security',  # section 4\n62:     'postmaster', 'hostmaster', 'usenet', 'news', 'webmaster', 'www', 'uucp', 'ftp',  # section 5"
+  },
+  "normalized_address_length_check": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+    "start_line": 760,
+    "end_line": 794,
+    "excerpt": "760:     #    part, we use that (and not the unnormalized local part).\n761:     #\n762:     # In all cases, the length is checked in UTF-8 because the SMTPUTF8\n763:     # extension to SMTP validates the length in bytes.\n764: \n765:     addresses_to_check = [\n766:         (addrinfo.original, None),\n767:         (addrinfo.normalized, \"after normalization\"),\n768:         ((addrinfo.ascii_local_part or addrinfo.local_part or \"\") + \"@\" + addrinfo.ascii_domain, \"when the part after the @-sign is converted to IDNA ASCII\"),\n769:     ]\n770: \n771:     for addr, reason in addresses_to_check:\n772:         addr_len = len(addr)\n773:         addr_utf8_len = len(addr.encode(\"utf8\"))\n774:         diff = addr_utf8_len - EMAIL_MAX_LENGTH\n775:         if diff > 0:\n776:             if reason is None and addr_len == addr_utf8_len:\n777:                 # If there is no normalization or transcoding,\n778:                 # we can give a simple count of the number of\n779:                 # characters over the limit.\n780:                 reason = get_length_reason(addr, limit=EMAIL_MAX_LENGTH)\n781:             elif reason is None:\n782:                 # If there is no normalization but there is\n783:                 # some transcoding to UTF-8, we can compute\n784:                 # the minimum number of characters over the\n785:                 # limit by dividing the number of bytes over\n786:                 # the limit by the maximum number of bytes\n787:                 # per character.\n788:                 mbpc = max(len(c.encode(\"utf8\")) for c in addr)\n789:                 mchars = max(1, diff // mbpc)\n790:                 suffix = \"s\" if diff > 1 else \"\"\n791:                 if mchars == diff:\n792:                     reason = f\"({diff} character{suffix} too many)\"\n793:                 else:\n794:                     reason = f\"({mchars}-{diff} character{suffix} too many)\""
+  },
+  "length_rejection": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\syntax.py",
+    "start_line": 790,
+    "end_line": 798,
+    "excerpt": "790:                 suffix = \"s\" if diff > 1 else \"\"\n791:                 if mchars == diff:\n792:                     reason = f\"({diff} character{suffix} too many)\"\n793:                 else:\n794:                     reason = f\"({mchars}-{diff} character{suffix} too many)\"\n795:             else:\n796:                 # Since there is normalization, the number of\n797:                 # characters in the input that need to change is\n798:                 # impossible to know."
+  },
+  "rfc2142_normalization": {
+    "path": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\.venv\\Lib\\site-packages\\email_validator\\validate_email.py",
+    "start_line": 148,
+    "end_line": 153,
+    "excerpt": "148:     # to lowercase.\n149:     # RFC 2142\n150:     if ret.ascii_local_part is not None \\\n151:        and ret.ascii_local_part.lower() in CASE_INSENSITIVE_MAILBOX_NAMES \\\n152:        and ret.local_part is not None:\n153:         ret.ascii_local_part = ret.ascii_local_part.lower()"
+  },
+  "return_normalized_address": "ValidatedEmail.normalized is populated and returned by validate_email."
+}

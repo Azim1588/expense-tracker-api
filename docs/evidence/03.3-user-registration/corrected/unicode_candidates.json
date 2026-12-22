@@ -1,0 +1,16 @@
+{
+  "search_statistics": {
+    "individual_scalar_values": 1112064,
+    "canonical_decomposition_sequences": 13253,
+    "combining_character_sequences": 934,
+    "unique_candidates": 1125200,
+    "duplicate_candidates": 1051,
+    "individual_unique": 1112064,
+    "decomposition_unique": 13153,
+    "combining_unique": 934,
+    "invariant_violations": 0,
+    "unique_invariant_violations": 0
+  },
+  "violations": [],
+  "email_compatibility_cases": []
+}

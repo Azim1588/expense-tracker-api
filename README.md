@@ -44,7 +44,7 @@ and database migrations.
 
 Registration, login, JWT authentication and production authentication resource controls are not yet implemented.
 
-Feature 03.3 — User Registration requirements, API contract, and security design are approved, while application implementation remains pending. The contract documents `POST /users/`, the four-field success response, structured safe errors, 41 architectural decisions, and 13 preliminary security risks. Technical implementation decisions remain unresolved, and production readiness has not been established. See the [registration requirements and API contract](docs/implementation/03.3-user-registration.md).
+Feature 03.3 — User Registration requirements and API contract remain approved. `UserCreate` and `UserResponse` Pydantic schemas, 281 permanent schema tests, and component compatibility evidence are implemented. Conditional documentation acceptance is established; Git preservation is pending REG-03.8.7. Registration service implementation, database persistence, the public `POST /users/` endpoint, credential-safe HTTP error mapping and logging, integration/concurrency testing, and production readiness remain pending. See the [registration requirements and implementation evidence](docs/implementation/03.3-user-registration.md), [architectural decision register](docs/implementation/decisions/03.3-registration-decisions.md), [test matrix](docs/implementation/TEST_MATRIX.md), and [preserved experimental evidence](docs/evidence/03.3-user-registration/README.md).
 
 ## Development Progress
 
@@ -54,11 +54,13 @@ Feature 03.3 — User Registration requirements, API contract, and security desi
 | 01 | Expense CRUD API | Complete |
 | 02 | PostgreSQL Integration | Complete |
 | 03 | User Management and Authentication | In progress: user model and password utilities implemented; authentication endpoints pending |
-| 03.3 | User Registration | Requirements and API contract approved; implementation pending |
+| 03.3 | User Registration | Schemas and 281 schema tests complete; conditional documentation acceptance; Git preservation, service, and endpoint pending |
 
 ## Testing Results
 
 Accepted historical results: 876 full-repository tests, 407 original memory benchmark tests, 401 comparative tests and an overlapping 83-test capacity selection passed. These were not rerun for the documentation update and must not be added together.
+
+The accepted registration schema baseline is 281 permanent schema tests passed and 1,157 complete regression tests passed. The 281 schema tests and their supporting coverage are schema-level evidence, not proof of an implemented registration HTTP feature. The complete feature acceptance criteria remain Planned.
 
 Comparative-module coverage was 2745/2823 statements (97.24%) and 758/834 branch destinations (90.89%); these are not overall repository coverage. Database-using tests require an isolated PostgreSQL test database. See the [test matrix](docs/implementation/TEST_MATRIX.md) for scope and limitations.
 

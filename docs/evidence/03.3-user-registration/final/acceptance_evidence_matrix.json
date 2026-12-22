@@ -1,0 +1,192 @@
+{
+  "acceptance_matrix": [
+    {
+      "criterion": "EXP-COV-AC-01",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "final_reconciliation_report.md",
+      "experiment_or_case": "Repository baseline",
+      "observed_result": "Branch feature/03-user-management-authentication; HEAD 87d2ebc7b44ea69af96a21d584e6964df6a5f6d4; status clean; upstream 0 0.",
+      "limitation": "Baseline verification is point-in-time."
+    },
+    {
+      "criterion": "EXP-COV-AC-02",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "complete_dependency_source_evidence.txt",
+      "experiment_or_case": "Dependency version check",
+      "observed_result": "Pydantic 2.14.4, pydantic-core 2.50.5, email-validator 2.4.0, idna 3.20, dnspython 2.9.2, coverage 7.17.5.",
+      "limitation": "No dependency modification was performed."
+    },
+    {
+      "criterion": "EXP-COV-AC-03",
+      "status": "PASS",
+      "method": "Automated plus manual reconciliation",
+      "supporting_artifact": "supplementary_experiment_results.json",
+      "experiment_or_case": "COV-EXP-01 through COV-EXP-10 and COV-EXP-09B",
+      "observed_result": "Corrected package contains all ten accepted experiment groups plus the targeted COV-EXP-09B.",
+      "limitation": "Prior experiment groups are reused, not rerun."
+    },
+    {
+      "criterion": "EXP-COV-AC-04",
+      "status": "PASS",
+      "method": "Manual",
+      "supporting_artifact": "supplementary_experiment_source.py",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "COV-EXP-09B uses deterministic repeated bücher labels and synthetic ASCII locals.",
+      "limitation": "No randomization."
+    },
+    {
+      "criterion": "EXP-COV-AC-05",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "supplementary_experiment_results.json",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "Each case records raw, before output, representations, lengths, dependency, Pydantic, model, and coverage.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-06",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected experiment_results.json",
+      "experiment_or_case": "COV-EXP-03",
+      "observed_result": "Corrected search found zero invariant violations.",
+      "limitation": "Search is not exhaustive for arbitrary strings."
+    },
+    {
+      "criterion": "EXP-COV-AC-07",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected unicode_candidates.json",
+      "experiment_or_case": "COV-EXP-03",
+      "observed_result": "Individual, decomposition, combining, unique, duplicate, and invariant statistics are recorded.",
+      "limitation": "Canonical search excludes compatibility mappings."
+    },
+    {
+      "criterion": "EXP-COV-AC-08",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected experiment_results.json",
+      "experiment_or_case": "COV-EXP-05",
+      "observed_result": "UTS-46 and IDNA representations are recorded with exceptions preserved.",
+      "limitation": "No DNS deliverability checks."
+    },
+    {
+      "criterion": "EXP-COV-AC-09",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "supplementary_experiment_results.json",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "Character and UTF-8 byte lengths are independently measured for Unicode and IDNA representations.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-10",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected experiment_results.json",
+      "experiment_or_case": "COV-EXP-06",
+      "observed_result": "253/254 accepted and 255/256 rejected in corrected ASCII boundaries.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-11",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected experiment_results.json",
+      "experiment_or_case": "COV-EXP-08",
+      "observed_result": "Domain-only and complete-model domain boundaries are separated.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-12",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "supplementary_experiment_results.json",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "Rejections record exact model/dependency rejection reasons.",
+      "limitation": "Stage rejection can vary based on which representation exceeds first."
+    },
+    {
+      "criterion": "EXP-COV-AC-13",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "supplementary_coverage_results.json",
+      "experiment_or_case": "78 corrected validations plus COV-EXP-09B",
+      "observed_result": "All 78 corrected cases and all 4 COV-EXP-09B cases have successful coverage collection.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-14",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "REG-03.7.10-Corrected experiment_results.json",
+      "experiment_or_case": "COV-EXP-03",
+      "observed_result": "Zero Unicode and zero valid email counterexamples were derived.",
+      "limitation": "No counterexample discovered."
+    },
+    {
+      "criterion": "EXP-COV-AC-15",
+      "status": "PASS",
+      "method": "Manual",
+      "supporting_artifact": "supplementary_experiment_source.py",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "Deterministic construction and complete source are included.",
+      "limitation": "Results depend on installed dependency versions."
+    },
+    {
+      "criterion": "EXP-COV-AC-16",
+      "status": "PASS",
+      "method": "Automated inspection",
+      "supporting_artifact": "supplementary_experiment_source.py",
+      "experiment_or_case": "COV-EXP-09B",
+      "observed_result": "Real email-validator, Pydantic, idna, and UserCreate calls are used.",
+      "limitation": "None observed."
+    },
+    {
+      "criterion": "EXP-COV-AC-17",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "final_reconciliation_report.md",
+      "experiment_or_case": "git status/diff",
+      "observed_result": "No repository modifications or diff entries.",
+      "limitation": "Point-in-time verification."
+    },
+    {
+      "criterion": "EXP-COV-AC-18",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "final_reconciliation_report.md",
+      "experiment_or_case": "git status/diff",
+      "observed_result": "No permanent test modifications.",
+      "limitation": null
+    },
+    {
+      "criterion": "EXP-COV-AC-19",
+      "status": "PASS",
+      "method": "Manual",
+      "supporting_artifact": "final_reconciliation_report.md",
+      "experiment_or_case": "All findings",
+      "observed_result": "Limitations, source evidence, and reconciliation are documented.",
+      "limitation": "Unicode arbitrary-string exhaustiveness remains limited."
+    },
+    {
+      "criterion": "EXP-COV-AC-20",
+      "status": "PASS",
+      "method": "Automated",
+      "supporting_artifact": "final_reconciliation_report.md",
+      "experiment_or_case": "Final git status",
+      "observed_result": "HEAD unchanged, upstream 0 0, working tree clean.",
+      "limitation": "No commit or push performed."
+    }
+  ],
+  "repository_verification": {
+    "branch": "feature/03-user-management-authentication",
+    "head": "87d2ebc7b44ea69af96a21d584e6964df6a5f6d4",
+    "upstream_left_right": "0 0",
+    "working_tree_status": "clean",
+    "schema_tests": "281 passed in 6.06 seconds",
+    "dependency_check": "No broken requirements found"
+  }
+}

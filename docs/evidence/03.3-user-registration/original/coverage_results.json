@@ -1,0 +1,14 @@
+{
+  "module": "C:\\Users\\ABAIS\\Expense_Tracker_Backend\\schemas.py",
+  "target_arcs": [
+    "105 -> 106",
+    "111 -> 112"
+  ],
+  "branch_executions": [],
+  "aggregate": {
+    "105_to_106_executions": 0,
+    "111_to_112_executions": 0,
+    "executed_cases": []
+  },
+  "method": "Per-model-validation coverage.Coverage(branch=True); direct component observations were not included in model-validation coverage."
+}
